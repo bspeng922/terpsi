@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terpsi 3D Avatars Lineup</title>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 30%, #2a3142 0%, #171c27 60%, #10131b 100%);
+      }
+      #app { position: absolute; inset: 0; }
+      canvas { display: block; }
+      #labels {
+        position: absolute;
+        inset: auto 0 22px;
+        display: flex;
+        justify-content: center;
+        gap: 64px;
+        pointer-events: none;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      .label {
+        width: 210px;
+        text-align: center;
+        color: #f3ede2;
+      }
+      .label strong {
+        display: block;
+        font-size: 20px;
+        letter-spacing: 0.04em;
+      }
+      .label span {
+        display: block;
+        margin-top: 4px;
+        color: #a9b3c6;
+        font-size: 12.5px;
+      }
+      .face-mode #labels { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="labels">
+      <div class="label"><strong>Lacrimosa</strong><span>Graceful Stage Muse</span></div>
+      <div class="label"><strong>Shibahu</strong><span>Upbeat Groove Dancer</span></div>
+      <div class="label"><strong>Hitori Gotou</strong><span>Shy Guitarist Companion</span></div>
+      <div class="label"><strong>Nanally</strong><span>Stylish Skill Combo</span></div>
+    </div>
+    <script type="module" src="/src/preview/avatarPreview.ts"></script>
+  </body>
+</html>

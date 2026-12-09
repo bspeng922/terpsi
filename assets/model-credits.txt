@@ -1,0 +1,28 @@
+Terpsi model credits
+
+Lacrimosa animated - Neverness To everness
+Jun Hungry (https://sketchfab.com/JunHungry)
+https://sketchfab.com/3d-models/lacrimosa-animated-neverness-to-everness-b7efadb938ee4d1687b3aae214aeafc6
+
+Shibahu
+腱鞘炎の人 (https://sketchfab.com/Kensyouen)
+https://sketchfab.com/3d-models/shibahu-2e9dffd948f747668609a5a477daad86
+
+Hitori Gotou - Bocchi the rock!
+Ramram3d (https://sketchfab.com/ramram_3d)
+https://sketchfab.com/3d-models/hitori-gotou-bocchi-the-rock-c5d77b9e7777479b8a85ab12a1456bf9
+
+Nanally Coluccisre - Neverness To Everness
+Jun Hungry (https://sketchfab.com/emerladbrader)
+https://sketchfab.com/3d-models/nanally-coluccisre-neverness-to-everness-c294214794904fd8866880c15886cf67
+
+Each model's source file identifies its license as CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Terpsi edition removed the source showcase animations and unused unnamed morph
+targets, restored symmetric bind poses where needed, and deduplicated textures.
+Shibahu's display base was removed and its textures were resized to at most
+2048 px for the face and 1024 px elsewhere. Embedded showcase animations from
+Nanally, Lacrimosa, and Shibahu were extracted into Terpsi's normalized humanoid
+motion clip format. The character meshes, skin weights, and skeletons are
+retained. Terpsi drives the poses and expressions.

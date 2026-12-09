@@ -1,0 +1,418 @@
+/* Floating Desktop Speech Bubble & Inline Chat Pill (Warm-Paper Glass Aesthetic) */
+
+.desktop-bubble {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.desktop-bubble.is-top {
+  align-items: flex-end;
+  padding-bottom: 8px;
+}
+
+.desktop-bubble.is-bottom {
+  align-items: flex-start;
+  padding-top: 8px;
+}
+
+@keyframes bubblePopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bubblePopInBottom {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bubbleDotBounce {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2.5px) scale(1);
+  }
+}
+
+.desktop-bubble-shell {
+  position: relative;
+  pointer-events: auto;
+  width: 100%;
+  animation: bubblePopIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.desktop-bubble.is-bottom .desktop-bubble-shell {
+  animation-name: bubblePopInBottom;
+}
+
+.desktop-bubble-card {
+  position: relative;
+  width: 100%;
+  max-height: 128px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 9px 12px 10px;
+  border-radius: 17px;
+  border: 1px solid rgba(201, 136, 38, 0.24);
+  background: linear-gradient(160deg, rgba(255, 254, 251, 0.97) 0%, rgba(252, 247, 238, 0.94) 100%);
+  backdrop-filter: blur(16px) saturate(1.15);
+  color: #1b202b;
+  box-shadow:
+    0 10px 26px -6px rgba(15, 23, 42, 0.18),
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.desktop-bubble-card:hover {
+  border-color: rgba(201, 136, 38, 0.38);
+  box-shadow:
+    0 12px 28px -6px rgba(15, 23, 42, 0.22),
+    0 3px 8px rgba(15, 23, 42, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.desktop-bubble-card.is-reminder {
+  border-color: rgba(201, 136, 38, 0.5);
+  background: linear-gradient(160deg, rgba(255, 251, 240, 0.98) 0%, rgba(253, 243, 222, 0.95) 100%);
+}
+
+.desktop-bubble-card.is-error {
+  border-color: rgba(194, 58, 58, 0.34);
+  background: linear-gradient(160deg, rgba(255, 251, 251, 0.97) 0%, rgba(253, 242, 242, 0.94) 100%);
+}
+
+.desktop-bubble-card.is-speaking {
+  border-color: rgba(28, 125, 71, 0.36);
+}
+
+.desktop-bubble-card::-webkit-scrollbar {
+  display: none;
+}
+
+/* Speech pointer tail anchored cleanly outside the scrollable card */
+.desktop-bubble.is-top .desktop-bubble-shell::after,
+.desktop-bubble.is-bottom .desktop-bubble-shell::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  background: rgba(253, 248, 239, 0.96);
+  border-right: 1px solid rgba(201, 136, 38, 0.26);
+  border-bottom: 1px solid rgba(201, 136, 38, 0.26);
+  pointer-events: none;
+}
+
+.desktop-bubble.is-top .desktop-bubble-shell::after {
+  bottom: -5px;
+  border-bottom-right-radius: 3px;
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 2px 2px 4px rgba(15, 23, 42, 0.06);
+}
+
+.desktop-bubble.is-bottom .desktop-bubble-shell::after {
+  top: -5px;
+  border-bottom-right-radius: 3px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.desktop-bubble.is-top .desktop-bubble-shell.is-reminder::after,
+.desktop-bubble.is-bottom .desktop-bubble-shell.is-reminder::after {
+  background: rgba(253, 244, 224, 0.96);
+  border-color: rgba(201, 136, 38, 0.5);
+}
+
+.desktop-bubble.is-top .desktop-bubble-shell.is-error::after,
+.desktop-bubble.is-bottom .desktop-bubble-shell.is-error::after {
+  background: rgba(253, 243, 243, 0.96);
+  border-color: rgba(194, 58, 58, 0.34);
+}
+
+.desktop-bubble.is-top .desktop-bubble-shell.is-speaking::after,
+.desktop-bubble.is-bottom .desktop-bubble-shell.is-speaking::after {
+  border-color: rgba(28, 125, 71, 0.36);
+}
+
+.desktop-bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.desktop-bubble-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #8f5c11;
+}
+
+.desktop-bubble-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #d08f29;
+  box-shadow: 0 0 0 2.5px rgba(201, 136, 38, 0.18);
+  flex-shrink: 0;
+}
+
+.desktop-bubble-tag.is-speaking {
+  color: #1c7d47;
+}
+
+.desktop-bubble-tag.is-error {
+  color: #b83232;
+}
+
+.desktop-bubble-tag.is-error .desktop-bubble-tag-dot {
+  background: #c23a3a;
+  box-shadow: 0 0 0 2.5px rgba(194, 58, 58, 0.16);
+}
+
+.desktop-bubble-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  color: #8d96aa;
+  background: transparent;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.desktop-bubble-close:hover {
+  background: rgba(27, 32, 43, 0.08);
+  color: #1b202b;
+}
+
+.desktop-bubble-close:active {
+  transform: scale(0.92);
+}
+
+.desktop-bubble-body {
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: #1c2230;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.desktop-bubble-body.is-error {
+  color: #b83232;
+}
+
+.desktop-bubble-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #636d82;
+}
+
+.desktop-bubble-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.desktop-bubble-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #c98826;
+  animation: bubbleDotBounce 1.15s infinite ease-in-out;
+}
+
+.desktop-bubble-dots span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.desktop-bubble-dots span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.desktop-bubble-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(201, 136, 38, 0.14);
+}
+
+.desktop-bubble-pager-nav,
+.desktop-bubble-pager-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.desktop-bubble-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 999px;
+  color: #4c5568;
+  background: rgba(27, 32, 43, 0.055);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.desktop-bubble-pager-btn:hover:not(:disabled) {
+  background: rgba(201, 136, 38, 0.18);
+  color: #9c6210;
+}
+
+.desktop-bubble-pager-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.desktop-bubble-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #5b6478;
+  background: rgba(27, 32, 43, 0.05);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.desktop-bubble-tool-btn:hover {
+  background: rgba(201, 136, 38, 0.18);
+  color: #9c6210;
+}
+
+/* Inline Desktop Chat Pill */
+.desktop-chat-anchor {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.desktop-chat-pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 6px 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 136, 38, 0.24);
+  background: linear-gradient(180deg, rgba(255, 254, 250, 0.96) 0%, rgba(251, 247, 239, 0.94) 100%);
+  backdrop-filter: blur(16px) saturate(1.12);
+  box-shadow:
+    0 8px 20px -6px rgba(15, 23, 42, 0.18),
+    0 2px 5px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+  animation: bubblePopIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.desktop-chat-pill:focus-within {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: #c98826;
+  box-shadow:
+    0 10px 24px -6px rgba(15, 23, 42, 0.2),
+    0 0 0 3px rgba(201, 136, 38, 0.16);
+}
+
+.desktop-chat-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #1b202b;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.desktop-chat-input::placeholder {
+  color: #7d869a;
+}
+
+.desktop-chat-btn,
+.desktop-chat-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.desktop-chat-btn {
+  background: rgba(27, 32, 43, 0.065);
+  color: #4b5568;
+}
+
+.desktop-chat-btn:hover:not(:disabled) {
+  background: rgba(27, 32, 43, 0.12);
+  color: #1b202b;
+}
+
+.desktop-chat-btn.is-recording {
+  background: rgba(201, 59, 59, 0.15);
+  color: #c23a3a;
+}
+
+.desktop-chat-send {
+  background: linear-gradient(180deg, #d5952e 0%, #be7d1c 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(190, 125, 28, 0.3);
+}
+
+.desktop-chat-send:hover:not(:disabled) {
+  background: linear-gradient(180deg, #c98826 0%, #ad7016 100%);
+  transform: translateY(-0.5px);
+}
+
+.desktop-chat-send:active:not(:disabled),
+.desktop-chat-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.desktop-chat-send:disabled,
+.desktop-chat-btn:disabled {
+  opacity: 0.38;
+  box-shadow: none;
+  cursor: default;
+}

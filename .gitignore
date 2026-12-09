@@ -1,0 +1,21 @@
+node_modules/
+build/
+dist/
+release/
+target/
+coverage/
+/preview/
+.DS_Store
+*.log
+.env*
+
+# Temporary files and directories
+*.tmp
+*.temp
+/tmp/
+/temp/
+/.tmp/
+/.temp/
+
+# Local image
+/68a8b411-8a02-4c45-ac2d-49f2e1972d59.webp

@@ -1,0 +1,53 @@
+name: Package desktop app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.artifact }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            artifact: Terpsi-Windows-x64
+            command: npm.cmd run package:win -- --publish never
+            installer: release/Terpsi-Setup-*-x64.exe
+          - runner: macos-15
+            artifact: Terpsi-macOS-arm64
+            command: npm run package:mac -- --arm64 --publish never
+            installer: release/Terpsi-*-mac-arm64.dmg
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Rust target
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - run: npm ci
+
+      - name: Build installer
+        run: ${{ matrix.command }}
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error
+          compression-level: 0

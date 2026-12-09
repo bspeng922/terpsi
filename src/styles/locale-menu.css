@@ -1,0 +1,125 @@
+/* Header Locale Switcher Dropdown (Warm-Paper Light Theme) */
+
+.desktop-panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.locale-menu {
+  position: relative;
+}
+
+.locale-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #d5dbe6;
+  background: #ffffff;
+  color: #1f2532;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(24, 29, 39, 0.04);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.locale-menu-trigger:hover {
+  border-color: #b8c2d4;
+  background: #fafbfd;
+}
+
+.locale-menu.is-open .locale-menu-trigger,
+.locale-menu-trigger:focus-visible {
+  outline: none;
+  border-color: var(--panel-accent);
+  box-shadow: 0 0 0 3px rgba(201, 136, 38, 0.16);
+}
+
+.locale-menu-globe {
+  color: var(--panel-accent-deep);
+  flex-shrink: 0;
+}
+
+.locale-menu-label {
+  white-space: nowrap;
+}
+
+.locale-menu-chevron {
+  color: #6b7488;
+  transition: transform 150ms ease;
+  flex-shrink: 0;
+}
+
+.locale-menu.is-open .locale-menu-chevron {
+  transform: rotate(180deg);
+  color: var(--panel-accent-deep);
+}
+
+.locale-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 162px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid #dce1ec;
+  background: #ffffff;
+  box-shadow: 0 14px 32px rgba(20, 24, 33, 0.12), 0 2px 6px rgba(20, 24, 33, 0.06);
+}
+
+.locale-menu-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #242b3a;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.locale-menu-option:hover {
+  background: #f3f5f9;
+}
+
+.locale-menu-option.is-active {
+  background: var(--panel-accent-soft);
+  color: #7c4b08;
+  font-weight: 600;
+}
+
+.locale-menu-option-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.locale-menu-code {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7b8499;
+}
+
+.locale-menu-option.is-active .locale-menu-code {
+  color: var(--panel-accent-deep);
+}
+
+.locale-menu-check {
+  color: var(--panel-accent-deep);
+}

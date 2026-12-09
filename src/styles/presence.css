@@ -1,0 +1,205 @@
+[data-presence="loading"] .desktop-canvas {
+  opacity: 0;
+}
+
+[data-presence="enter"] {
+  --presence-duration: 480ms;
+}
+
+[data-presence="exit"] {
+  --presence-duration: 1150ms;
+}
+
+.desktop-presence {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.desktop-presence-caption {
+  position: absolute;
+  z-index: 2;
+  top: 6%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 94%;
+  padding: 4px 8px;
+  translate: -50% 0;
+  border: 1px solid #92c9ff80;
+  border-radius: 20px;
+  background: #0e1933ef;
+  box-shadow: 0 0 12px #63aaff42;
+  color: #f4f8ff;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  animation: presence-caption var(--presence-duration) linear both;
+}
+
+.desktop-presence-name {
+  min-width: 0;
+  overflow: hidden;
+  color: #a7d8ff;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.desktop-presence-light {
+  display: none;
+}
+
+[data-presence="enter"] .desktop-canvas {
+  animation: presence-fade-in 180ms ease-out both;
+}
+
+[data-presence="exit"] .desktop-canvas {
+  z-index: 1;
+  animation: presence-fade-out var(--presence-duration) ease-in both;
+}
+
+@keyframes presence-caption {
+  0%, 100% { opacity: 0; }
+  18%, 78% { opacity: 1; }
+}
+
+@keyframes presence-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes presence-fade-out {
+  0%, 74% { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-presence="enter"] {
+    --presence-duration: 1560ms;
+  }
+
+  [data-presence="exit"] {
+    --presence-duration: 1640ms;
+  }
+
+  .desktop-presence-caption {
+    transition: translate 260ms cubic-bezier(.17, .78, .34, 1);
+  }
+
+  @starting-style {
+    .desktop-presence-caption {
+      translate: -50% 5px;
+    }
+  }
+
+  [data-presence="enter"] .desktop-canvas {
+    animation: presence-arrive var(--presence-duration) cubic-bezier(.17, .78, .34, 1) both;
+  }
+
+  [data-presence="exit"] .desktop-canvas {
+    animation: presence-depart var(--presence-duration) ease-in both;
+  }
+
+  .desktop-presence-light {
+    position: absolute;
+    z-index: 0;
+    display: block;
+    inset: 8% 4% 5%;
+    background:
+      radial-gradient(ellipse at 50% 84%, #d0f5ffad 0%, #527efb6b 14%, transparent 51%),
+      radial-gradient(ellipse at 50% 50%, transparent 25%, #735aff40 58%, transparent 72%);
+    animation: presence-light var(--presence-duration) cubic-bezier(.26, .74, .4, 1) both;
+  }
+
+  [data-presence="enter"] .desktop-presence-light::before {
+    position: absolute;
+    inset: 0 17% 12%;
+    background: linear-gradient(180deg, transparent, #7f97ff29 55%, #a9e9ff63);
+    clip-path: polygon(34% 3%, 66% 3%, 100% 100%, 0 100%);
+    content: '';
+  }
+
+  .desktop-presence-orbit {
+    position: absolute;
+    inset: 22% 9% 19%;
+    padding: 2px;
+    border-radius: 50%;
+    background: conic-gradient(from 40deg, #eadaff, transparent 20%, #5ba4fb 41%, #cefbff 52%, transparent 71%, #9b75ff 93%, #eadaff);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: presence-orbit var(--presence-duration) ease-in-out both;
+  }
+
+  .desktop-presence-sparks {
+    position: absolute;
+    inset: 0;
+    animation: presence-sparks var(--presence-duration) ease-out both;
+  }
+
+  .desktop-presence-sparks span {
+    position: absolute;
+    width: 4px;
+    aspect-ratio: 1;
+    rotate: 45deg;
+    border-radius: 1px;
+    background: #e2f6ff;
+    box-shadow: 0 0 7px 2px #82a7ff;
+  }
+
+  .desktop-presence-sparks span:nth-child(3n) {
+    width: 3px;
+    background: #ffddae;
+    box-shadow: 0 0 8px 2px #f7bf8e;
+  }
+
+  [data-presence="exit"] .desktop-presence-light {
+    background: radial-gradient(ellipse 45% 12% at 50% 87%, #acd9ff80 0%, #6d8bff45 48%, transparent 100%);
+    animation-name: presence-farewell-light;
+  }
+
+  [data-presence="exit"] .desktop-presence-orbit {
+    inset: 78% 11% 10%;
+    padding: 1px;
+    animation: none;
+  }
+
+  [data-presence="exit"] .desktop-presence-sparks {
+    mask-image: linear-gradient(90deg, #000 16%, transparent 35% 65%, #000 84%);
+    animation-direction: reverse;
+  }
+
+  @keyframes presence-arrive {
+    from { opacity: 0; translate: 0 -14px; scale: .86; }
+    40%, to { opacity: 1; translate: none; scale: 1; }
+  }
+
+  @keyframes presence-depart {
+    0%, 58% { opacity: 1; translate: none; scale: 1; }
+    to { opacity: 0; translate: 0 13px; scale: .78; }
+  }
+
+  @keyframes presence-light {
+    from { opacity: 0; scale: .64 .86; }
+    35% { opacity: 1; scale: 1; }
+    to { opacity: 0; scale: 1.08; }
+  }
+
+  @keyframes presence-farewell-light {
+    from { opacity: 0; }
+    35%, 76% { opacity: .76; }
+    to { opacity: 0; scale: .72 1; }
+  }
+
+  @keyframes presence-orbit {
+    from { rotate: -38deg; scale: .82 .92; }
+    42% { rotate: -13deg; scale: 1; }
+    to { rotate: 15deg; scale: 1.08; }
+  }
+
+  @keyframes presence-sparks {
+    from { opacity: 0; scale: .75; }
+    40% { opacity: 1; }
+    to { opacity: 0; scale: 1.1; translate: 0 -6%; }
+  }
+}

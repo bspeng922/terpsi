@@ -1,0 +1,413 @@
+/* RPG-Style 3-Branch Skill Tree Layout */
+
+.skill-tree-card {
+  gap: 14px;
+}
+
+.skill-tree-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.skill-tree-core {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.skill-tree-core-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #fdf3de 0%, #f5dfb2 100%);
+  border: 1px solid #e7c680;
+  color: #9c6210;
+  box-shadow: 0 2px 8px rgba(201, 136, 38, 0.16);
+}
+
+.skill-tree-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 156px;
+}
+
+.skill-tree-progress-text {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #5d667a;
+}
+
+.skill-tree-progress-text strong {
+  color: #9c6210;
+  font-size: 12.5px;
+}
+
+.skill-tree-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #eceff5;
+  overflow: hidden;
+}
+
+.skill-tree-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d89833 0%, #e6b44c 100%);
+  transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skill-tree-trunk {
+  height: 2px;
+  margin-inline: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ecd8b0 0%, #e5c1cd 50%, #c4d7ee 100%);
+}
+
+.skill-tree-branches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.skill-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #e6e9f1;
+  background: #fafbfd;
+}
+
+.skill-branch.is-amber {
+  --branch-accent: #c98826;
+  --branch-soft: #fdf4e3;
+  --branch-border: #e8cb92;
+  --branch-text: #945d0e;
+}
+
+.skill-branch.is-rose {
+  --branch-accent: #c4566c;
+  --branch-soft: #fdf0f3;
+  --branch-border: #eabac4;
+  --branch-text: #98364a;
+}
+
+.skill-branch.is-blue {
+  --branch-accent: #2c6cb0;
+  --branch-soft: #eef5fc;
+  --branch-border: #b8d3ee;
+  --branch-text: #1d518a;
+}
+
+.skill-branch-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eceff5;
+}
+
+.skill-branch-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--branch-text);
+}
+
+.skill-branch-sub {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: #6b7488;
+}
+
+.skill-branch-count {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--branch-soft);
+  color: var(--branch-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.skill-branch-nodes {
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-node-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.skill-connector {
+  width: 2px;
+  height: 14px;
+  margin-inline: auto;
+  background: #dce1ec;
+  transition: background 180ms ease;
+}
+
+.skill-connector.is-lit {
+  background: var(--branch-accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--branch-accent) 45%, transparent);
+}
+
+.skill-node {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 11px 10px;
+  border-radius: 10px;
+  border: 1px solid #e1e5ee;
+  background: #ffffff;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.skill-node.is-awake {
+  border-color: var(--branch-border);
+  background: linear-gradient(180deg, #ffffff 0%, var(--branch-soft) 100%);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+}
+
+.skill-node-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.skill-node-orb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid #dde2ec;
+  background: #f2f4f8;
+  color: #6f788c;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.skill-node.is-awake .skill-node-orb {
+  border-color: var(--branch-border);
+  background: var(--branch-soft);
+  color: var(--branch-accent);
+}
+
+.skill-node-tier {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid #d9dfe9;
+  color: #5b6578;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.skill-node.is-awake .skill-node-tier {
+  border-color: var(--branch-border);
+  color: var(--branch-text);
+}
+
+.skill-node-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.skill-node-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.skill-node-name {
+  color: #181d27;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.skill-node-pill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef0f5;
+  color: #6b7488;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.skill-node-pill.is-awake {
+  background: var(--branch-soft);
+  color: var(--branch-text);
+}
+
+.skill-node-desc {
+  margin: 4px 0 0;
+  color: #5d667a;
+  font-size: 11.5px;
+  line-height: 1.48;
+}
+
+.skill-node-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+/* Converging Extension Awakening Nodes (Agent Skills & External MCP) */
+.skill-ext-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  color: #7c8599;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.skill-ext-divider::before,
+.skill-ext-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #dce1ec, transparent);
+}
+
+.skill-ext-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.skill-ext-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid #e1e5ee;
+  background: #fafbfd;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 110ms ease;
+}
+
+.skill-ext-node:hover {
+  border-color: #c2cadb;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+
+.skill-ext-node.is-awake {
+  border-color: #e4cc9a;
+  background: linear-gradient(135deg, #ffffff 0%, #fdf8ee 100%);
+}
+
+.skill-ext-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.skill-ext-orb.is-purple {
+  background: #f3effd;
+  border: 1px solid #d9cdf6;
+  color: #6b46c1;
+}
+
+.skill-ext-orb.is-teal {
+  background: #eaf7f3;
+  border: 1px solid #bde5d8;
+  color: #1c7a5c;
+}
+
+.skill-ext-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.skill-ext-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: #6b7488;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.skill-ext-node:hover .skill-ext-enter {
+  color: #9c6210;
+}
+
+/* Level-2 Sub-page Breadcrumb Header */
+.skill-subpage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border, #e5e8ef);
+  background: var(--panel-card, #ffffff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.skill-subpage-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 13px;
+  color: #6b7488;
+}
+
+.skill-subpage-crumb strong {
+  color: #161b25;
+  font-weight: 700;
+}
+
+@media (max-width: 820px) {
+  .skill-tree-trunk {
+    display: none;
+  }
+  .skill-tree-branches,
+  .skill-ext-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

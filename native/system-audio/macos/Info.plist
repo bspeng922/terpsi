@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.terpsi.desktop.system-audio</string>
+  <key>CFBundleName</key>
+  <string>Terpsi</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Terpsi 会分析系统播放的声音，让角色跟随节拍起舞。</string>
+</dict>
+</plist>

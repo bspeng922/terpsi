@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Terpsi">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#28344c"/>
+      <stop offset="0.52" stop-color="#171f2e"/>
+      <stop offset="1" stop-color="#0b0f16"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.4" r="0.62">
+      <stop offset="0" stop-color="#f0c97a" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#f0c97a" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#f0c97a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="150" y1="120" x2="380" y2="430">
+      <stop offset="0" stop-color="#fff0c9"/>
+      <stop offset="0.42" stop-color="#f2cd82"/>
+      <stop offset="0.78" stop-color="#d9a44f"/>
+      <stop offset="1" stop-color="#b9812f"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9f1ff"/>
+      <stop offset="0.5" stop-color="#7cd2f5"/>
+      <stop offset="1" stop-color="#4aa6d8"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.28"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#glow)"/>
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#shade)"/>
+  <rect x="9.5" y="9.5" width="493" height="493" rx="116.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+
+  <!-- Lyre frame: two curved arms, crossbar and sound box. -->
+  <g fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M213 373 C 146 326 149 216 203 165" stroke-width="26"/>
+    <path d="M299 373 C 366 326 363 216 309 165" stroke-width="26"/>
+    <path d="M176 246 L 336 246" stroke-width="24"/>
+    <path d="M202 392 L 310 392" stroke-width="28"/>
+  </g>
+
+  <!-- Strings catch a warmer light than the frame. -->
+  <g stroke="#fff0c9" stroke-linecap="round" stroke-opacity="0.92">
+    <path d="M224 262 L 224 380" stroke-width="5.5"/>
+    <path d="M245 262 L 245 380" stroke-width="5.5"/>
+    <path d="M267 262 L 267 380" stroke-width="5.5"/>
+    <path d="M288 262 L 288 380" stroke-width="5.5"/>
+  </g>
+
+  <!-- Muse spark: a four-point star with a soft halo. -->
+  <g>
+    <path d="M256 104 L 268 140 L 304 152 L 268 164 L 256 200 L 244 164 L 208 152 L 244 140 Z"
+      fill="#7cd2f5" opacity="0.45" filter="url(#soft)"/>
+    <path d="M256 108 L 267 141 L 300 152 L 267 163 L 256 196 L 245 163 L 212 152 L 245 141 Z"
+      fill="url(#spark)"/>
+    <circle cx="256" cy="152" r="7" fill="#ffffff" opacity="0.9"/>
+  </g>
+
+  <!-- Tiny echo of the mark, bottom right. -->
+  <path d="M372 330 L 377 345 L 392 350 L 377 355 L 372 370 L 367 355 L 352 350 L 367 345 Z"
+    fill="#f2cd82" opacity="0.6"/>
+</svg>

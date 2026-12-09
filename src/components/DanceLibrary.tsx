@@ -1,0 +1,339 @@
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Footprints, Upload } from 'lucide-react';
+import { MAX_SEQUENCE_STEPS, MOTION_FILE_BYTES, MOTION_FILE_MIB } from '../../desktop/motion-format.mjs';
+import { BUILTIN_MOTION_CLIPS } from '../scene/builtInMotions';
+import { useI18n } from '../i18n';
+import { inspectMotionFile } from '../scene/motionImport';
+import { STREET_ACTION_IDS, STREET_SEQUENCE_ID } from '../scene/choreography';
+import { PRESET_ACTIONS } from '../scene/presetActions';
+import type { DanceSequence, MotionBone, MotionImport, MotionLibrary, SequenceDraft, SequenceStep } from '../types/motions';
+import { StyledSelect, type SelectOption } from './settings/StyledSelect';
+
+const BUILTIN_MOVES = PRESET_ACTIONS.filter(({ id }) => STREET_ACTION_IDS.includes(id));
+const BONE_LABELS: Record<MotionBone, string> = {
+  hips: 'Hips', spine: 'Spine', chest: 'Chest', upperChest: 'Upper Chest', neck: 'Neck', head: 'Head',
+  leftShoulder: 'Left Shoulder', rightShoulder: 'Right Shoulder',
+  leftUpperArm: 'Left Upper Arm', leftLowerArm: 'Left Forearm', leftHand: 'Left Hand',
+  rightUpperArm: 'Right Upper Arm', rightLowerArm: 'Right Forearm', rightHand: 'Right Hand',
+  leftUpperLeg: 'Left Thigh', leftLowerLeg: 'Left Shin', leftFoot: 'Left Foot',
+  rightUpperLeg: 'Right Thigh', rightLowerLeg: 'Right Shin', rightFoot: 'Right Foot',
+  leftToes: 'Left Toes', rightToes: 'Right Toes',
+};
+
+export interface DanceLibraryProps {
+  data: MotionLibrary | null;
+  error: string;
+  bones: MotionBone[];
+  concertId: string | null;
+  onConcertChange: (id: string | null) => void;
+  onPreview: (sequence: SequenceDraft, clip?: MotionImport, syncMusic?: boolean) => Promise<void>;
+  onPlay: (id: string, syncMusic?: boolean) => Promise<void>;
+  onStop: () => void;
+}
+
+type Draft = SequenceDraft & Partial<Pick<DanceSequence, 'id' | 'revision'>>;
+const newStep = (): SequenceStep => ({ motionId: STREET_ACTION_IDS[0], beats: 4, transition: 0.5 });
+const newDraft = (): Draft => ({ name: '', bpm: 120, loop: true, steps: [newStep()] });
+
+export function DanceLibrary({ data, error, bones, concertId, onConcertChange, onPreview, onPlay, onStop }: DanceLibraryProps) {
+  const { t, localizeBuiltinMotion, localizeActionLabel } = useI18n();
+  const clipSelectId = useId();
+  const concertSelectId = useId();
+  const bridge = window.terpsi;
+  const picker = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<ReturnType<typeof inspectMotionFile> | null>(null);
+  const [candidate, setCandidate] = useState<MotionImport | null>(null);
+  const [clipIndex, setClipIndex] = useState(0);
+  const [draft, setDraft] = useState<Draft>(newDraft);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [syncMusic, setSyncMusic] = useState(true);
+
+  const moveOptions = useMemo<SelectOption[]>(() => [
+    ...BUILTIN_MOTION_CLIPS.map(({ id, name, description, duration }) => ({
+      value: id,
+      label: localizeBuiltinMotion(id, name, description).name,
+      badge: `${duration.toFixed(1)}s`,
+    })),
+    ...BUILTIN_MOVES.map(({ id, label }) => ({
+      value: id,
+      label: localizeActionLabel(id, label),
+      badge: t('Preset'),
+    })),
+    ...(data?.clips.map(({ id, name, duration, format }) => ({
+      value: id,
+      label: name,
+      badge: `${format.toUpperCase()} · ${duration.toFixed(1)}s`,
+    })) ?? []),
+  ], [data?.clips, localizeActionLabel, localizeBuiltinMotion, t]);
+
+  const concertOptions = useMemo<SelectOption[]>(() => [
+    { value: '', label: t('Freestyle to Music') },
+    { value: STREET_SEQUENCE_ID, label: t('Street Showcase'), badge: t('Built-in') },
+    ...(data?.sequences.map(({ id, name }) => ({
+      value: id,
+      label: name,
+      badge: t('Custom'),
+    })) ?? []),
+  ], [data?.sequences, t]);
+
+  const fileClipOptions = useMemo<SelectOption[]>(() => (
+    file?.names.map((name, index) => ({ value: String(index), label: name })) ?? []
+  ), [file]);
+  const seen = new Set(bones);
+  const candidateBones = candidate?.tracks.flatMap(({ bone }) => bone === 'lift' || bone === 'rootPos' ? [] : [bone]) ?? [];
+  const matched = candidateBones.filter((bone) => seen.has(bone));
+  const missing = candidateBones.filter((bone) => !seen.has(bone));
+
+  async function perform(action: () => Promise<void>, message = '') {
+    setBusy(true);
+    setStatus('');
+    try {
+      await action();
+      setStatus(message);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : t('Motion action did not complete.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function select(index: number, source = file) {
+    setClipIndex(index);
+    setCandidate(null);
+    if (source) setCandidate(source.read(index));
+  }
+
+  function stepChange(index: number, patch: Partial<SequenceStep>) {
+    setDraft((value) => ({ ...value, steps: value.steps.map((item, i) => i === index ? { ...item, ...patch } : item) }));
+  }
+
+  function reorder(index: number, offset: number) {
+    setDraft((value) => {
+      const steps = [...value.steps];
+      [steps[index], steps[index + offset]] = [steps[index + offset], steps[index]];
+      return { ...value, steps };
+    });
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    void perform(async () => setDraft(await bridge.saveDanceSequence(draft)), t('Routine saved.'));
+  }
+
+  return (
+    <section className="settings-section" aria-label={t('Dance Motion Library')}>
+      <div className="settings-section-head">
+        <div>
+          <h2 className="settings-heading"><Footprints size={17} aria-hidden="true" /> {t('Dance Motion Library')}</h2>
+          <p className="settings-note">{t('Preview motions on the current avatar or sequence clips into beat-synced choreography.')}</p>
+        </div>
+        <button type="button" className="desktop-secondary" disabled={busy} onClick={() => picker.current?.click()}>
+          <Upload size={15} aria-hidden="true" /> {t('Import VRMA / GLB / BVH / VMD')}
+        </button>
+        <input ref={picker} type="file" accept=".vrma,.glb,.bvh,.vmd" hidden onChange={(event) => {
+          const source = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!source) return;
+          setFile(null);
+          setCandidate(null);
+          void perform(async () => {
+            if (source.size > MOTION_FILE_BYTES) throw new Error(t('Please choose a motion file under {max} MiB.', { max: MOTION_FILE_MIB }));
+            const document = inspectMotionFile(source.name, await source.arrayBuffer());
+            setFile(document);
+            select(0, document);
+          });
+        }} />
+      </div>
+
+      {file && (
+        <div className="skill-details">
+          <div className="settings-field">
+            <label htmlFor={clipSelectId}>{t('Source Motion Clip')}</label>
+            <StyledSelect
+              id={clipSelectId}
+              value={String(clipIndex)}
+              disabled={busy}
+              options={fileClipOptions}
+              onChange={(value) => {
+                const index = Number(value);
+                void perform(async () => select(index));
+              }}
+            />
+          </div>
+          {candidate && <>
+            <label className="settings-field">
+              <span>{t('Library Name')}</span>
+              <input maxLength={80} value={candidate.name} onChange={(event) => setCandidate({ ...candidate, name: event.target.value })} />
+            </label>
+            <p className="settings-note">
+              {t('{duration}s · Matched {matched}/{total} bones on current avatar', {
+                duration: candidate.duration.toFixed(1),
+                matched: matched.length,
+                total: candidateBones.length,
+              })}
+            </p>
+            {matched.length > 0 && <p className="settings-note">{t('Matched: {bones}', { bones: matched.map((bone) => t(BONE_LABELS[bone])).join(', ') })}</p>}
+            {missing.length > 0 && <p className="settings-note">{t('Missing: {bones}', { bones: missing.map((bone) => t(BONE_LABELS[bone])).join(', ') })}</p>}
+          </>}
+          <div className="settings-actions">
+            <button type="button" className="desktop-secondary" disabled={busy || !candidate || !matched.length}
+              onClick={() => candidate && void perform(() => onPreview({
+                name: candidate.name, bpm: 120,
+                loop: false, steps: [{ motionId: 'motion-preview', beats: Math.min(32, Math.max(1, Math.round(candidate.duration * 2))), transition: 0.25 }],
+              }, candidate, false))}>{t('Preview Clip')}</button>
+            <button type="button" className="desktop-primary" disabled={busy || !candidate?.name.trim()}
+              onClick={() => candidate && void perform(async () => {
+                await bridge.importMotion(candidate);
+                setFile(null);
+                setCandidate(null);
+              })}>{t('Save to Library')}</button>
+            <button type="button" className="desktop-secondary" onClick={() => {
+              setFile(null);
+              setCandidate(null);
+              onStop();
+            }}>{t('Cancel')}</button>
+          </div>
+        </div>
+      )}
+
+      <div className="skill-actions">
+        <label className="settings-note"><input type="checkbox" checked={syncMusic} onChange={(event) => setSyncMusic(event.target.checked)} /> {t('Sync preview to music')}</label>
+        <button type="button" className="desktop-secondary" onClick={onStop}>{t('Stop Preview')}</button>
+      </div>
+      <div className="skill-actions">
+        {BUILTIN_MOTION_CLIPS.map((clip) => {
+          const loc = localizeBuiltinMotion(clip.id, clip.name, clip.description);
+          return (
+            <button key={clip.id} type="button" className="desktop-primary" disabled={busy}
+              title={loc.description}
+              onClick={() => void perform(() => onPlay(clip.id, syncMusic))}>
+              {loc.name} · {clip.duration.toFixed(1)}s
+            </button>
+          );
+        })}
+        {BUILTIN_MOVES.map(({ id, label }) => {
+          const locLabel = localizeActionLabel(id, label);
+          return (
+            <button key={id} type="button" className="desktop-secondary" disabled={busy}
+              onClick={() => void perform(() => onPlay(id, syncMusic))}>{locLabel}</button>
+          );
+        })}
+      </div>
+      {data?.clips.map((clip) => (
+        <div className="settings-row" key={clip.id}>
+          <div className="settings-row-copy min-w-0">
+            <strong className="settings-row-title break-words">{clip.name}</strong>
+            <span className="settings-note break-all">{clip.format.toUpperCase()} · {clip.duration.toFixed(1)}s · {clip.bones.filter((bone) => seen.has(bone)).length}/{clip.bones.length}</span>
+            <span className="settings-note break-all">{clip.id}</span>
+          </div>
+          <div className="settings-actions">
+            <button type="button" className="desktop-secondary" disabled={busy || !clip.bones.some((bone) => seen.has(bone))}
+              onClick={() => void perform(() => onPlay(clip.id, syncMusic))}>{t('Preview')}</button>
+            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => void perform(() => bridge.deleteMotion(clip.id))}>{t('Remove')}</button>
+          </div>
+        </div>
+      ))}
+
+      <h3 className="settings-heading">{t('Beat Choreography')}</h3>
+      <div className="settings-field">
+        <label htmlFor={concertSelectId}>{t('Fullscreen Concert Routine')}</label>
+        <StyledSelect
+          id={concertSelectId}
+          value={concertId ?? ''}
+          options={concertOptions}
+          onChange={(value) => onConcertChange(value || null)}
+        />
+      </div>
+      {data?.sequences.map((sequence) => (
+        <div key={sequence.id} className="settings-row">
+          <div className="settings-row-copy min-w-0">
+            <strong className="settings-row-title break-words">{sequence.name}</strong>
+            <span className="settings-note break-all">{sequence.id}</span>
+          </div>
+          <div className="settings-actions">
+            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => void perform(() => onPlay(sequence.id, syncMusic))}>{t('Preview')}</button>
+            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => setDraft(sequence)}>{t('Edit')}</button>
+            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => void perform(async () => {
+              await bridge.deleteDanceSequence(sequence);
+              if (concertId === sequence.id) onConcertChange(STREET_SEQUENCE_ID);
+              if (draft.id === sequence.id) setDraft(newDraft());
+            })}>{t('Remove')}</button>
+          </div>
+        </div>
+      ))}
+
+      <form className="skill-details" onSubmit={save}>
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(180px,1.5fr)_minmax(110px,0.75fr)_auto] gap-3 items-end">
+          <label className="settings-field">
+            <span>{t('Routine Name')}</span>
+            <input required maxLength={80} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+          </label>
+          <label className="settings-field">
+            <span>{t('Fallback BPM')}</span>
+            <input type="number" required min={45} max={240} value={Number.isNaN(draft.bpm) ? '' : draft.bpm}
+              onChange={(event) => setDraft({ ...draft, bpm: event.target.valueAsNumber })} />
+          </label>
+          <label className="settings-note inline-flex items-center gap-1.5 h-9 px-1 cursor-pointer whitespace-nowrap">
+            <input type="checkbox" checked={draft.loop} onChange={(event) => setDraft({ ...draft, loop: event.target.checked })} /> {t('Loop')}
+          </label>
+        </div>
+        {draft.steps.map((step, index) => (
+          <fieldset className="skill-details" key={index}>
+            <legend className="settings-note">{t('Step {n}', { n: index + 1 })}</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(200px,1.6fr)_minmax(96px,0.65fr)_minmax(110px,0.75fr)] gap-3 items-end">
+              <div className="settings-field">
+                <label htmlFor={`${concertSelectId}-step-${index}`}>{t('Motion')}</label>
+                <StyledSelect
+                  id={`${concertSelectId}-step-${index}`}
+                  value={step.motionId}
+                  options={moveOptions}
+                  onChange={(value) => stepChange(index, { motionId: value })}
+                />
+              </div>
+              <label className="settings-field">
+                <span>{t('Beats')}</span>
+                <input type="number" required min={1} max={32} value={Number.isNaN(step.beats) ? '' : step.beats}
+                  onChange={(event) => stepChange(index, { beats: event.target.valueAsNumber })} />
+              </label>
+              <label className="settings-field">
+                <span>{t('Blend Beats')}</span>
+                <input type="number" required min={0} max={Math.min(4, (step.beats || 1) / 2)} step={0.25}
+                  value={Number.isNaN(step.transition) ? '' : step.transition}
+                  onChange={(event) => stepChange(index, { transition: event.target.valueAsNumber })} />
+              </label>
+            </div>
+            <div className="settings-actions">
+              <button type="button" className="desktop-secondary" disabled={index === 0} onClick={() => reorder(index, -1)}>{t('Move Up')}</button>
+              <button type="button" className="desktop-secondary" disabled={index === draft.steps.length - 1} onClick={() => reorder(index, 1)}>{t('Move Down')}</button>
+              <button type="button" className="desktop-secondary" disabled={draft.steps.length === 1}
+                onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })}>{t('Remove Step')}</button>
+            </div>
+          </fieldset>
+        ))}
+        <div className="settings-actions">
+          <button type="button" className="desktop-secondary" disabled={draft.steps.length >= MAX_SEQUENCE_STEPS}
+            onClick={() => setDraft({ ...draft, steps: [...draft.steps, newStep()] })}>{t('Add Step')}</button>
+          <button type="button" className="desktop-secondary" disabled={busy}
+            onClick={() => {
+              const sanitized: SequenceDraft = {
+                ...draft,
+                bpm: Number.isFinite(draft.bpm) ? Math.min(240, Math.max(45, Math.round(draft.bpm))) : 120,
+                steps: draft.steps.map((s) => {
+                  const beats = Number.isFinite(s.beats) ? Math.min(32, Math.max(1, Math.round(s.beats))) : 8;
+                  const maxTrans = Math.min(4, beats / 2);
+                  const transition = Number.isFinite(s.transition) ? Math.min(maxTrans, Math.max(0, s.transition)) : 0.5;
+                  return { ...s, beats, transition };
+                }),
+              };
+              void perform(() => onPreview(sanitized, undefined, syncMusic));
+            }}>{t('Preview Routine')}</button>
+          <button type="submit" className="desktop-primary" disabled={!data || busy}>{t('Save Routine')}</button>
+          {draft.id && <button type="button" className="desktop-secondary" onClick={() => setDraft(newDraft())}>{t('New Routine')}</button>}
+        </div>
+      </form>
+      <p className="skill-status" role="status">{status || error}</p>
+    </section>
+  );
+}
