@@ -80,6 +80,9 @@ export function createGlbFacePose(
   let eyelids: Array<{ move: (x: number, y: number, alpha: number) => void; upper: boolean; right: boolean }> = [];
   let brows: Array<(x: number, y: number, alpha: number) => void> = [];
   let lips: Array<{ move: (x: number, y: number, alpha: number) => void; lower: boolean }> = [];
+  let mouthCorners: Array<{ move: (x: number, y: number, alpha: number) => void; side: number }> = [];
+  let cheeks: Array<(x: number, y: number, alpha: number) => void> = [];
+  let lowerTeeth: ((x: number, y: number, alpha: number) => void) | undefined;
 
   if (eyes.length === 2) {
     const [left, right] = eyes.map(([, node]) => node.getWorldPosition(new Vector3()));
@@ -95,6 +98,14 @@ export function createGlbFacePose(
       const match = /^bon(up|lo)lip(?:\d*|[rl])?[mrl]$/.exec(name);
       return match && node.parent ? [{ move: offsetBone(node), lower: match[1] === 'lo' }] : [];
     });
+    mouthCorners = [...bones].flatMap(([name, node]) => {
+      const match = /^bon(?:colip|zuiba)([lr])$/.exec(name);
+      return match && node.parent ? [{ move: offsetBone(node), side: match[1] === 'l' ? 1 : -1 }] : [];
+    });
+    cheeks = [...bones].filter(([name, node]) => /^bonlianjia[lr]$/.test(name) && node.parent)
+      .map(([, node]) => offsetBone(node));
+    const teeth = bones.get('bonyachilo');
+    if (teeth?.parent) lowerTeeth = offsetBone(teeth);
   }
 
   return (emotion, blinking, lookX, lookY, dt, viseme) => {
@@ -111,13 +122,15 @@ export function createGlbFacePose(
       move(0, width * (upper ? -0.18 : 0.055) * closure, alpha);
     }
     for (const move of brows) move(0, width * (open ? 0.11 : emotion === 'thinking' ? -0.055 : 0), alpha);
-    for (const { move, lower } of lips) {
-      let height = open ? (lower ? -0.115 : 0.035) : smile ? (lower ? 0.015 : 0.035) : 0;
-      if (speechAmp > 0.04) {
-        height = lower ? -0.135 * speechAmp : 0.04 * speechAmp;
-      }
-      move(0, width * height, alpha);
+    const opening = speechAmp > 0.04 ? 0.135 * speechAmp : open ? 0.115 : 0;
+    const lowerLipOffset = opening > 0 ? -opening : smile ? 0.015 : 0;
+    const upperLipOffset = speechAmp > 0.04 ? 0.04 * speechAmp : open || smile ? 0.035 : 0;
+    for (const { move, lower } of lips) move(0, width * (lower ? lowerLipOffset : upperLipOffset), alpha);
+    for (const { move, side } of mouthCorners) {
+      move(width * side * (smile ? 0.02 : 0), width * ((smile ? 0.035 : 0) - opening * 0.24), alpha);
     }
+    for (const move of cheeks) move(0, width * (smile ? 0.016 : 0), alpha);
+    lowerTeeth?.(0, -width * opening * 0.72, alpha);
 
     const setGroup = (influences: number[], indices: number[], target: number) => {
       for (const idx of indices) {

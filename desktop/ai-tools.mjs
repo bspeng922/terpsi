@@ -12,6 +12,7 @@
  *   filterToolsByAllowed(tools, allowedToolsSpec) -> ToolSpec[]
  *   Side effects: None (pure deterministic validation/transformation).
  */
+import { PRESET_ACTION_IDS } from './motion-format.mjs';
 import { MAX_PET_SCALE, MIN_PET_SCALE } from './pet-layout.mjs';
 
 function clean(value, maxLength) {
@@ -26,23 +27,7 @@ const string = { type: 'string' };
 const number = { type: 'number', minimum: 3, maximum: 31536000 };
 const choices = (...values) => ({ type: 'string', enum: values });
 
-export const ALL_DANCE_MOVES = [
-  'wave', 'bow', 'salute', 'curtsy', 'welcome_open', 'farewell_wave', 'beckon', 'high_five',
-  'handshake_ready', 'blow_kiss', 'cheer', 'shy_cover', 'clap', 'nod', 'shake_head', 'shrug',
-  'facepalm', 'giggle_bounce', 'shock_recoil', 'pout_cross', 'victory_v', 'pat_head', 'poke',
-  'peek', 'cat_paw', 'heart_hands', 'wing_flap', 'tilt_curious', 'tiptoe_spin', 'wink_pose',
-  'peekaboo', 'bunny_hop', 'spin', 'jump', 'twirl_dip', 'idol_pose', 'rock_guitar', 'air_piano',
-  'conductor', 'disco_point', 'kick_step', 'waltz_sway', 'think', 'knock_screen', 'stretch',
-  'yawn_sleepy', 'read_book', 'typing_air', 'sip_tea', 'look_watch', 'check_around', 'proud_chest',
-  'jog_place', 'jumping_jack', 'squat_bounce', 'yoga_tree', 'ballet_arabesque', 'swim_stroke',
-  'skip_rope', 'boxing_jab', 'sword_draw', 'hero_land', 'drag_dangle', 'float_zen', 'magic_cast',
-  'listen_ear', 'whisper_secret', 'pray_wish', 'dab_pose', 'lean_rail', 'star_gaze',
-  'stumble_recover', 'moon_glide', 'hip_groove', 'sigh_slump', 'ear_wiggle', 'tail_sway',
-  'nap_lean', 'organize_desk',
-  'dance_waacking', 'dance_house', 'dance_shuffle', 'dance_ballet_turn',
-  'hair_flip', 'finger_gun', 'cheer_pom', 'headphone_vibe',
-  'shy_fidget', 'magic_twirl', 'camera_pose', 'stretch_yawn',
-];
+export const ALL_DANCE_MOVES = [...PRESET_ACTION_IDS];
 
 export const BUILTIN_TOOLS = [
   ['desktop-reminders', 'create_reminder', '创建桌面提醒。若用户提到具体时间点（如明天早上9点、今晚8点半、下周一10点），请优先传入 trigger_at（格式 YYYY-MM-DD HH:mm，基于当前本地时间计算）；若说相对时长（如5分钟后），传入 delay_seconds。', schema({
@@ -60,6 +45,10 @@ export const BUILTIN_TOOLS = [
   ['avatar-actions', 'trigger_dance_move', '表演一个 3D 预设动作。', schema({
     move: choices(...ALL_DANCE_MOVES),
   }, ['move'])],
+  ['avatar-actions', 'perform_custom_motion', '表演已保存的自定义/AI动作或编舞（传入 motion_id），或根据自然语言描述现场生成并做出一个新动作（传入 custom_description）。', schema({
+    motion_id: { type: 'string', maxLength: 120 },
+    custom_description: { type: 'string', maxLength: 300 },
+  })],
   ['image-generation', 'generate_image', '当用户要求画图或生成图片时，调用默认生图模型生成图片。', schema({ prompt: string }, ['prompt'])],
   ['companion-settings', 'update_companion_settings', '保存用户明确要求修改的伙伴设定。仅提交要改的字段。性格可选缪斯舞伴、效率管家、毒舌鼓励师、元气偶像、慵懒猫系或自定义。scale 使用小数，如 120% 传 1.2。', {
     ...schema({
@@ -84,6 +73,10 @@ export const LOAD_SKILL = {
   description: '当当前用户请求匹配已觉醒技能时，先读取该技能的步骤。',
   parameters: schema({ id: { type: 'string', maxLength: 64 } }, ['id']),
 };
+
+export const REALTIME_ACTION_TOOLS = BUILTIN_TOOLS
+  .filter(({ name }) => name === 'trigger_dance_move' || name === 'perform_custom_motion')
+  .map(({ name, description, parameters }) => ({ type: 'function', name, description, parameters }));
 
 export const READ_SKILL_REFERENCE = {
   name: 'read_skill_reference',
@@ -150,6 +143,9 @@ export function validToolArgs(toolSpec, args) {
   }
   if (toolSpec.name === 'control_music') {
     return args.action !== 'switch_track' || Boolean(args.track_id);
+  }
+  if (toolSpec.name === 'perform_custom_motion') {
+    return Boolean(clean(args.motion_id, 120)) || Boolean(clean(args.custom_description, 300));
   }
   return true;
 }

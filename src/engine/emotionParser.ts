@@ -21,8 +21,8 @@ export interface ParsedAiResponse {
   action: ActionType;
 }
 
-const EMOTION_TAG_RE = /\[emotion:\s*([a-z_]+)\s*\]/gi;
-const ACTION_TAG_RE = /\[action:\s*([a-z_]+)\s*\]/gi;
+const EMOTION_TAG_RE = /[\[【]\s*emotion\s*[:：]\s*([a-z0-9_-]+)\s*[\]】]/gi;
+const ACTION_TAG_RE = /[\[【]\s*action\s*[:：]\s*([a-z0-9_-]+)\s*[\]】]/gi;
 
 export function parseEmotionActionTags(rawText: string): ParsedAiResponse {
   let emotion: EmotionType = 'happy';
@@ -30,7 +30,7 @@ export function parseEmotionActionTags(rawText: string): ParsedAiResponse {
 
   const emotionMatches = [...rawText.matchAll(EMOTION_TAG_RE)];
   if (emotionMatches.length > 0) {
-    const candidate = emotionMatches[emotionMatches.length - 1][1].toLowerCase() as EmotionType;
+    const candidate = emotionMatches[emotionMatches.length - 1][1].toLowerCase().replace(/-/g, '_') as EmotionType;
     if (VALID_EMOTIONS.has(candidate)) {
       emotion = candidate;
     }
@@ -38,7 +38,7 @@ export function parseEmotionActionTags(rawText: string): ParsedAiResponse {
 
   const actionMatches = [...rawText.matchAll(ACTION_TAG_RE)];
   if (actionMatches.length > 0) {
-    const candidate = actionMatches[actionMatches.length - 1][1].toLowerCase() as ActionType;
+    const candidate = actionMatches[actionMatches.length - 1][1].toLowerCase().replace(/-/g, '_') as ActionType;
     if (VALID_ACTIONS.has(candidate)) {
       action = candidate;
     }
@@ -51,7 +51,7 @@ export function parseEmotionActionTags(rawText: string): ParsedAiResponse {
     .trim();
 
   return {
-    cleanText: cleanText || rawText.trim(),
+    cleanText,
     emotion,
     action,
   };

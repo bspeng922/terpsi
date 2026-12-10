@@ -78,9 +78,10 @@ interface UseAiInteractionsOptions {
   avatarId: AvatarId;
   behaviorProfile: UserBehaviorProfile;
   companionSettings: CompanionSettingsPatch;
+  customMotions?: Array<{ id: string; name: string; format: string; description?: string }>;
   onWake: () => void;
   onTriggerStage: (action: ActionType, emotion: EmotionType, seconds: number) => void;
-  onExecuteBuiltinTool: (toolName: string, args: Record<string, unknown>) => string;
+  onExecuteBuiltinTool: (toolName: string, args: Record<string, unknown>) => Promise<string> | string;
   onShowBubble: (text: string | null, source?: BubbleSource, image?: GeneratedImage | null) => void;
   onShowNotice: (text: string, isError?: boolean) => void;
   onClearBubble: () => void;
@@ -110,6 +111,7 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
     avatarId,
     behaviorProfile,
     companionSettings,
+    customMotions = [],
     onWake,
     onTriggerStage,
     onShowBubble,
@@ -271,9 +273,10 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
       });
       if (revision.current !== expectedRevision) return;
       const parsed = parseEmotionActionTags(response.reply);
+      const displayText = parsed.cleanText || response.reply.trim();
       onTriggerStage(parsed.action, parsed.emotion, 2.8);
-      onShowBubble(parsed.cleanText, 'chat');
-      void onSpeakReply(parsed.cleanText);
+      onShowBubble(displayText, 'chat');
+      void onSpeakReply(displayText);
     } catch (error) {
       if (revision.current === expectedRevision) onShowNotice(error instanceof Error ? error.message : translateText('Unable to comment on this track right now.'), true);
     } finally {
@@ -338,6 +341,7 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
             title: reminder.title,
             remaining: formatRemainingTime(reminder.triggerAt, Date.now()),
           })),
+          customMotions: customMotions.slice(0, 40),
         },
       });
       if (revision.current !== expectedRevision) return;
@@ -439,10 +443,12 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
           }
           approvals.push({ id: call.id, toolName: call.name, serverName: owner.name, summary, args: call.args, chatContext });
         } else {
-          toolResults.push(current.onExecuteBuiltinTool(call.name, call.args));
+          toolResults.push(await current.onExecuteBuiltinTool(call.name, call.args));
         }
       }
       if (data.functionCalls.length && !await contextIsCurrent()) return;
+      const ranPresetMotion = data.functionCalls.some((call) => call.name === 'trigger_dance_move');
+      const ranCustomMotion = data.functionCalls.some((call) => call.name === 'perform_custom_motion');
       const reply = [parsed.cleanText, ...toolResults].filter(Boolean).join(data.fileRevision ? '\n' : ' ') ||
         (approvals.length ? translateText('This step needs your confirmation.') : translateText('Got it!'));
       const prior = promptHistory.current.revision === data.memoryRevision ? promptHistory.current.items : [];
@@ -451,7 +457,7 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
         lastMemoryId: data.memoryFactId,
         items: data.local || data.fileRevision ? prior : [...prior, { role: 'user' as const, text }, { role: 'assistant' as const, text: reply }].slice(-6),
       };
-      if (parsed.action !== 'none' || parsed.emotion !== 'neutral') {
+      if (!ranCustomMotion && (parsed.action !== 'none' || (!ranPresetMotion && parsed.emotion !== 'neutral'))) {
         onTriggerStage(parsed.action, parsed.emotion, 2.8);
       }
       setToolQueue(approvals);
@@ -478,7 +484,7 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
       }
     }
   }, [
-    applyMemoryCalls, audioFrame.isPlaying, avatarId, behaviorProfile, bridge, companionSettings, currentTrack, danceStage,
+    applyMemoryCalls, audioFrame.isPlaying, avatarId, behaviorProfile, bridge, companionSettings, currentTrack, customMotions, danceStage,
     mcpServers, onClearBubbleImage, onRecordChat, onShowBubble, onShowNotice,
     onSpeakReply, onStopSpeech, onTriggerStage, onWake, persona, personaDescription, petName, reminders,
     safetyMode, toolQueue.length,
@@ -513,7 +519,7 @@ export function useAiInteractions(opts: UseAiInteractionsOptions) {
         const current = latest.current;
         const enabled = current.mcpServers.some((server) => server.enabled && server.transport === 'builtin' &&
           server.tools.some((spec) => spec.name === tool.toolName));
-        if (enabled) result = current.onExecuteBuiltinTool(tool.toolName, tool.args);
+        if (enabled) result = await current.onExecuteBuiltinTool(tool.toolName, tool.args);
       }
       if (revision.current === expectedRevision) {
         if (!active.chatContext.fileRevision && promptHistory.current.revision === active.chatContext.memoryRevision) {

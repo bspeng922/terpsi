@@ -18,6 +18,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Edit3, ListFilter, RefreshCw, Search } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { GlassRefraction } from '../GlassRefraction';
 
 interface ModelPickerProps {
   id: string;
@@ -103,8 +104,9 @@ export function ModelPicker({
 
             {open && (
               <div id={listId} className="styled-select-menu model-picker-menu">
+                <GlassRefraction />
                 <div className="model-picker-search">
-                  <Search size={13} className="text-[#667085] shrink-0" aria-hidden="true" />
+                  <Search size={13} className="text-[var(--glass-muted)] shrink-0" aria-hidden="true" />
                   <input
                     ref={searchRef}
                     type="text"
@@ -129,7 +131,7 @@ export function ModelPicker({
                           className={`styled-select-option ${active ? 'is-active' : ''}`}
                         >
                           <span className="styled-select-option-label font-mono-tabular">{model}</span>
-                          {active && <Check size={13} className="text-[#b47414] shrink-0" aria-hidden="true" />}
+                          {active && <Check size={13} className="text-[var(--glass-accent-deep)] shrink-0" aria-hidden="true" />}
                         </button>
                       </li>
                     );
@@ -182,7 +184,7 @@ export function ModelPicker({
             title={t('Fetch available models from provider')}
             className="desktop-secondary desktop-compact-btn"
           >
-            <RefreshCw size={12} className={fetching ? 'animate-spin' : ''} aria-hidden="true" />
+            <RefreshCw size={12} className={fetching ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />
             {fetching ? t('Fetching…') : hasList ? t('Refresh') : t('Fetch Models')}
           </button>
         </div>

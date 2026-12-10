@@ -65,7 +65,7 @@ interface TreeBranch {
   id: string;
   title: string;
   subtitle: string;
-  tone: 'amber' | 'rose' | 'blue';
+  tone: 'amber' | 'rose' | 'olive';
   nodes: TreeNodeData[];
 }
 
@@ -197,7 +197,7 @@ export function SkillTreeView({
       id: 'assistant',
       title: t('Creative & Utility'),
       subtitle: t('Settings, Art & Files'),
-      tone: 'blue',
+      tone: 'olive',
       nodes: [
         serverNode(COMPANION_SETTINGS_SKILL, 'I', Sliders),
         serverNode('image-generation', 'II', Paintbrush),
@@ -228,7 +228,7 @@ export function SkillTreeView({
             <strong className="font-mono-tabular">{awakeCount} / {coreNodes.length}</strong>
           </div>
           <div className="skill-tree-bar" role="progressbar" aria-valuenow={awakeCount} aria-valuemin={0} aria-valuemax={coreNodes.length}>
-            <div className="skill-tree-bar-fill" style={{ width: `${progressPct}%` }} />
+            <div className="skill-tree-bar-fill" style={{ transform: `scaleX(${progressPct / 100})` }} />
           </div>
         </div>
       </div>

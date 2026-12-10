@@ -1,0 +1,132 @@
+/* Warm liquid glass shared by the handbook and the transparent desktop overlays. */
+:root {
+  --glass-ease: cubic-bezier(0.2, 0.75, 0.24, 1);
+  --glass-spring: cubic-bezier(0.2, 0.85, 0.3, 1.1);
+  --glass-text: #29241f;
+  --glass-muted: #554c43;
+  --glass-accent: #865d35;
+  --glass-accent-deep: #634326;
+  --glass-focus: #775132;
+  --glass-field-focus: #555;
+  --glass-field-line: rgb(42 42 42 / 27%);
+  --glass-field-hover-line: rgb(42 42 42 / 45%);
+  --glass-line: rgb(78 62 49 / 19%);
+  --glass-line-strong: rgb(81 66 51 / 35%);
+  --glass-divider: rgb(77 59 44 / 16%);
+  --glass-hover-line: rgb(125 92 58 / 51%);
+  --glass-selected-line: #ac8961;
+  --glass-primary-line: #704b30;
+  --glass-control-edge: #81766b;
+  --glass-scroll-track: #e9e2d8;
+  --glass-solid: #f3eee6;
+
+  --glass-panel: linear-gradient(152deg in oklab, #ffffffd1, #fffaf48f 52%, #f8f0e77a);
+  --glass-tile: linear-gradient(154deg in oklab, #ffffffa8, #eee7de80);
+  --glass-control: linear-gradient(165deg in oklab, #ffffffe8, #f3ece2a8);
+  --glass-control-hover: linear-gradient(156deg in oklab, #fffefa, #f4e8d9ed);
+  --glass-field: linear-gradient(178deg in oklab, #dad6d174, #fffefbd9 85%);
+  --glass-selected: linear-gradient(156deg in oklab, #fffaef, #e6d2b4e8 90%);
+  --glass-primary: linear-gradient(159deg in oklab, #8c613c, #6b472c 85%);
+  --glass-primary-hover: linear-gradient(159deg in oklab, #805534, #5a3923 85%);
+  --glass-danger: linear-gradient(153deg, #fffcfd, #fbe1e6);
+  --glass-warm: linear-gradient(153deg, #fffdf8, #faecd7);
+  --glass-chrome: radial-gradient(ellipse at 9% 0%, #ffffff6b, transparent 70%),
+    linear-gradient(148deg in oklab, #fffcf5aa, #fffaf490 55%, #f1e8dbaa);
+  --glass-popup: linear-gradient(155deg in oklab, #fffdfaeb, #f5ede1d6);
+  --glass-overlay: radial-gradient(ellipse at 12% 0%, #ffffff58, transparent 72%),
+    linear-gradient(155deg in oklab, #fffdf7d9, #f2e9ddd2 67%, #fff9f0d6);
+  --glass-overlay-edge: #f8f1e7e0;
+
+  --glass-rim: inset 0 1px 0 #fffffff5, inset 1px 0 0 #ffffff48,
+    inset 0 -1px 2px #ffffff5c;
+  --glass-control-shadow: var(--glass-rim), 0 2px 5px rgb(57 42 29 / 11%);
+  --glass-primary-shadow: inset 0 1px rgb(255 255 255 / 38%), 0 3px 7px rgb(76 51 31 / 25%);
+  --glass-panel-shadow: var(--glass-rim), 0 3px 7px -4px rgb(62 48 34 / 18%),
+    0 14px 30px -21px rgb(62 48 34 / 30%);
+  --glass-float-shadow: var(--glass-rim), 0 5px 12px -4px rgb(54 41 30 / 19%),
+    0 18px 36px -16px rgb(54 41 30 / 33%);
+  --glass-field-shadow: inset 0 1px 3px rgb(51 42 32 / 10%), inset 0 -1px 0 #ffffffad;
+}
+
+.glass-filter-defs {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* The material still has a legible tint and rim when backdrop filtering is unavailable. */
+.desktop-panel-header::before,
+.locale-menu-popover,
+.styled-select-menu,
+.settings-savebar,
+.desktop-bubble-card,
+.desktop-chat-pill {
+  backdrop-filter: var(--glass-refraction,) blur(12px) saturate(1.12);
+}
+
+:is(.desktop-panel-body, .desktop-bubble-shell, .desktop-chat-pill)
+  :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--glass-focus);
+  outline-offset: 2px;
+}
+
+.desktop-panel-body :is(
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])),
+  select,
+  textarea
+):focus-visible {
+  outline-color: var(--glass-field-focus);
+}
+
+@media (forced-colors: none) {
+  :is(.desktop-panel-body, .desktop-bubble-shell, .desktop-chat-pill) ::selection {
+    color: var(--glass-text);
+    background-color: #e6d2b4;
+  }
+}
+
+@keyframes glass-open {
+  from {
+    opacity: 0;
+    translate: 0 var(--glass-open-offset, -4px);
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-panel: linear-gradient(152deg in oklab, #fcfaf7, #f1ebe2);
+    --glass-tile: #f0ebe4;
+    --glass-control: linear-gradient(165deg in oklab, #fff, #f3ede5);
+    --glass-control-hover: linear-gradient(156deg in oklab, #fffefa, #f4e8d9);
+    --glass-field: #fff;
+    --glass-selected: linear-gradient(156deg in oklab, #fffaef, #e6d2b4 90%);
+    --glass-chrome: linear-gradient(148deg in oklab, #fdfaf5, #f1e9de);
+    --glass-popup: #faf6f0;
+    --glass-overlay: linear-gradient(155deg in oklab, #fffcf6, #f3ebe0);
+    --glass-overlay-edge: #f3ebe0;
+  }
+
+  .desktop-panel-header::before,
+  .locale-menu-popover,
+  .styled-select-menu,
+  .settings-savebar,
+  .desktop-bubble-card,
+  .desktop-chat-pill {
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --glass-focus: Highlight;
+    --glass-field-focus: CanvasText;
+  }
+}

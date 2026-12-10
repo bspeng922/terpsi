@@ -30,8 +30,8 @@ export function createStageEffects(parent: THREE.Group, theme: BackdropTheme) {
   const dummy = new THREE.Object3D();
 
   const barGeo = new THREE.BoxGeometry(0.024, 1, 0.035);
-  const barMat = new THREE.MeshStandardMaterial({
-    color: theme.accent, emissive: theme.accent, roughness: 0.35, metalness: 0.35,
+  const barMat = new THREE.MeshLambertMaterial({
+    color: theme.accent, emissive: theme.accent,
   });
   const bars = new THREE.InstancedMesh(barGeo, barMat, BAR_COUNT);
   bars.position.y = 0.024;
@@ -48,7 +48,7 @@ export function createStageEffects(parent: THREE.Group, theme: BackdropTheme) {
 
   const ringGeo = new THREE.RingGeometry(0.94, 1, 64);
   const floorMat = new THREE.MeshBasicMaterial({
-    color: theme.rim, side: THREE.DoubleSide, transparent: true, opacity: 0.23, depthWrite: false,
+    color: theme.rim, side: THREE.DoubleSide, transparent: true, opacity: 0.23, depthWrite: false, forceSinglePass: true,
   });
   const floor = new THREE.Mesh(ringGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -65,7 +65,9 @@ export function createStageEffects(parent: THREE.Group, theme: BackdropTheme) {
   });
 
   const sparkGeo = starGeometry();
-  const sparkMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const sparkMat = new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  });
   const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARK_COUNT);
   sparks.frustumCulled = false;
   sparks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

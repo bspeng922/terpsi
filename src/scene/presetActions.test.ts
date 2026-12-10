@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTION_POSES, PRESET_ACTIONS, danceComboPose } from './presetActions';
+import { TRIPO_PRESET_ACTIONS } from './tripoActions';
 import { ROUTINE_POSES } from './danceAnimator';
 
 test('preset action catalog provides at least 66 unique valid actions', () => {
@@ -59,6 +60,23 @@ test('the funk routine alternates sides without accumulating displacement or joi
       const b = later[key];
       if (typeof a === 'number' && typeof b === 'number') {
         assert.ok(Math.abs(a - b) < 1e-9, `${key} changed as beats accumulated`);
+      }
+    }
+  }
+});
+
+test('tripo-adapted preset actions produce finite joint targets across phases', () => {
+  assert.equal(TRIPO_PRESET_ACTIONS.length, 27);
+  for (const item of TRIPO_PRESET_ACTIONS) {
+    assert.ok(PRESET_ACTIONS.some((p) => p.id === item.id), `${item.id} must be registered in PRESET_ACTIONS`);
+    for (const p of [0, 0.75, 1.5, 3.1, 6.28]) {
+      const pose = ACTION_POSES[item.id]({
+        p, half: p * 0.5, bass: 0.5, mid: 0.4, high: 0.3, energy: 0.6, lookX: 0, lookY: 0,
+      });
+      for (const [k, v] of Object.entries(pose)) {
+        if (typeof v === 'number') {
+          assert.ok(Number.isFinite(v), `${item.id}.${k} returned non-finite at p=${p}`);
+        }
       }
     }
   }

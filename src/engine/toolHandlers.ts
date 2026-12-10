@@ -39,9 +39,10 @@ export interface BuiltinToolRuntime {
   };
   switchAvatar: (id: BuiltinAvatarId) => void;
   triggerAction: (action: ActionType, emotion: EmotionType, seconds: number) => void;
+  performCustomMotion?: (request: { motionId?: string; description?: string }) => Promise<string> | string;
 }
 
-export type BuiltinToolHandler = (args: Record<string, unknown>, runtime: BuiltinToolRuntime) => string;
+export type BuiltinToolHandler = (args: Record<string, unknown>, runtime: BuiltinToolRuntime) => string | Promise<string>;
 
 const DANCE_MOVES: readonly ActionType[] = ALL_ACTION_IDS;
 
@@ -122,21 +123,39 @@ export const BUILTIN_TOOL_HANDLERS: Record<string, BuiltinToolHandler> = {
     runtime.triggerAction(move, 'excited', 2.6);
     return translateText('Got it! Performing the move right now.');
   },
+
+  perform_custom_motion(args, runtime) {
+    const motionId = String(args.motion_id || '').trim();
+    const description = String(args.custom_description || '').trim();
+    if (!motionId && !description) {
+      return translateText('Please tell me which motion or pose you would like me to perform.');
+    }
+    if (!runtime.performCustomMotion) {
+      return translateText('Custom motion playback is currently unavailable.');
+    }
+    return runtime.performCustomMotion({
+      ...(motionId ? { motionId } : {}),
+      ...(description ? { description } : {}),
+    });
+  },
 };
 
 export function executeBuiltinTool(
   toolName: string,
   args: Record<string, unknown>,
   runtime: BuiltinToolRuntime,
-): string {
+): string | Promise<string> {
   const handler = BUILTIN_TOOL_HANDLERS[toolName];
   if (!handler) return translateText('Tool "{name}" is unavailable.', { name: toolName });
+  const formatError = (error: unknown) => translateText('Tool "{name}" failed: {error}', {
+    name: toolName,
+    error: error instanceof Error ? error.message : translateText('Unknown error'),
+  });
   try {
-    return handler(args, runtime);
+    const result = handler(args, runtime);
+    if (typeof result === 'string') return result;
+    return result.catch(formatError);
   } catch (error) {
-    return translateText('Tool "{name}" failed: {error}', {
-      name: toolName,
-      error: error instanceof Error ? error.message : translateText('Unknown error'),
-    });
+    return formatError(error);
   }
 }

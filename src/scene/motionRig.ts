@@ -17,7 +17,12 @@ const AUXILIARY_BONES = new Set<MotionBone>([
   'leftHand', 'rightHand', 'leftFoot', 'rightFoot', 'leftToes', 'rightToes',
 ]);
 
-export function createMotionRig(root: Object3D, bones: Partial<Record<MotionBone, Object3D>>, height: number) {
+export function createMotionRig(
+  root: Object3D,
+  bones: Partial<Record<MotionBone, Object3D>>,
+  height: number,
+  relaxedRotations: Partial<Record<MotionBone, Quaternion>> = {},
+) {
   const bindings = (MOTION_BONES as MotionBone[]).flatMap((bone) => {
     const node = bones[bone];
     if (!node?.parent) return [];
@@ -33,16 +38,16 @@ export function createMotionRig(root: Object3D, bones: Partial<Record<MotionBone
   const second = new Quaternion();
   let wasActive = false;
 
-  function sample(frame: ChoreographyStepFrame | null, binding: typeof bindings[number], target: Quaternion) {
+  function sample(frame: ChoreographyStepFrame | null, binding: typeof bindings[number], target: Quaternion, useRestForMissingTracks: boolean) {
     const channel = frame?.clip?.channels.get(binding.bone);
-    return channel
-      ? target.fromArray(channel.evaluate(frame!.time)).premultiply(binding.parentInverse).multiply(binding.worldRest)
-      : target.copy(AUXILIARY_BONES.has(binding.bone) ? binding.localRest : binding.node.quaternion);
+    if (channel) return target.fromArray(channel.evaluate(frame!.time)).premultiply(binding.parentInverse).multiply(binding.worldRest);
+    if (useRestForMissingTracks) return target.copy(relaxedRotations[binding.bone] ?? binding.localRest);
+    return target.copy(AUXILIARY_BONES.has(binding.bone) ? binding.localRest : binding.node.quaternion);
   }
 
   return {
     bones: bindings.map(({ bone }) => bone),
-    apply(frame: ChoreographyFrame | null, dt: number) {
+    apply(frame: ChoreographyFrame | null, dt: number, useRestForMissingTracks = false) {
       if (!frame?.from?.clip && !frame?.to?.clip && !wasActive) return;
       for (const binding of bindings) {
         if (!frame || (!frame.from?.clip && !frame.to?.clip)) {
@@ -51,8 +56,9 @@ export function createMotionRig(root: Object3D, bones: Partial<Record<MotionBone
           }
           continue;
         }
-        sample(frame.from, binding, first);
-        sample(frame.to, binding, second);
+        // Track-only clips need a neutral pose for unkeyed joints to release the previous action.
+        sample(frame.from, binding, first, useRestForMissingTracks);
+        sample(frame.to, binding, second, useRestForMissingTracks);
         binding.node.quaternion.slerpQuaternions(first, second, frame.blend);
       }
       const fromPos = frame?.from?.clip?.channels.get('rootPos');

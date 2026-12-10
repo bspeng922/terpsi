@@ -156,11 +156,11 @@ export function BehaviorMemoryCard({
         </dl>
 
         {analyzeStatus && (
-          <p role="status" className="text-xs font-medium text-[#b47414]">{analyzeStatus}</p>
+          <p role="status" className="text-xs font-medium text-[var(--glass-accent-deep)]">{analyzeStatus}</p>
         )}
 
         {lastAnalysis && (
-          <div className="rounded-lg border border-[#e6d1a7] bg-[#fdf8ed] px-3.5 py-2.5 text-xs text-[#3b3019] leading-relaxed">
+          <div className="settings-well is-warm px-3.5 py-2.5 text-xs text-[#3b3019] leading-relaxed">
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className="font-semibold text-[#8f5c10]">{t('Latest AI Habit Summary')}</span>
               <span className="font-mono-tabular text-[11px] text-[#846d41]">
@@ -172,7 +172,7 @@ export function BehaviorMemoryCard({
         )}
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-[#3a4254]">{t('Remembered Habits, Preferences & Feedback ({count})', { count: habitNotes.length })}</span>
+          <span className="text-xs font-semibold text-[var(--glass-text)]">{t('Remembered Habits, Preferences & Feedback ({count})', { count: habitNotes.length })}</span>
           {habitNotes.length === 0 ? (
             <p className="settings-empty">{t('No notes yet. Share your schedule or favorite music in chat, or click "AI Habit Analysis".')}</p>
           ) : (
@@ -182,7 +182,7 @@ export function BehaviorMemoryCard({
                 return (
                   <div
                     key={note.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#dfe3ec] bg-[#f8f9fb] text-xs text-[#1f2532]"
+                    className="settings-badge settings-badge-muted"
                   >
                     <span className={`settings-badge ${meta.badgeClass}`}>{t(meta.label)}</span>
                     <span>{note.text}</span>
@@ -190,7 +190,7 @@ export function BehaviorMemoryCard({
                       type="button"
                       onClick={() => onDeleteNote(note.id)}
                       aria-label={`${t('Remove')} ${note.text}`}
-                      className="p-0.5 rounded-full text-[#6f788c] hover:text-[#c23a3a] hover:bg-black/5 cursor-pointer"
+                      className="p-0.5 rounded-full text-[var(--glass-muted)] hover:text-[#c23a3a] hover:bg-black/5 cursor-pointer"
                     >
                       <X size={11} aria-hidden="true" />
                     </button>
@@ -215,12 +215,12 @@ export function BehaviorMemoryCard({
             onClick={onSendSpecialGreeting}
             className="desktop-secondary desktop-compact-btn"
           >
-            <Sparkles size={12} className="text-[#c98826]" aria-hidden="true" />
+            <Sparkles size={12} className="text-[var(--glass-accent)]" aria-hidden="true" />
             {t("Send Today's Greeting")}
           </button>
         </div>
 
-        <p className="text-xs text-[#3a4254] bg-[#f8f9fb] border border-[#e0e4ec] rounded-lg px-3 py-2">
+        <p className="settings-well text-xs px-3 py-2">
           {todayOccasion
             ? t('Today: {name} ({date})', { name: todayOccasion.name, date: todayOccasion.dateLabel })
             : t('Today: Regular day · Add a birthday or anniversary below')}
@@ -271,7 +271,7 @@ export function BehaviorMemoryCard({
             {customSpecialDates.map((item) => (
               <div
                 key={item.id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#e6d1a7] bg-[#fdf8ed] text-xs text-[#694a15]"
+                className="settings-badge settings-badge-gold"
               >
                 <span className="font-mono-tabular font-semibold">{item.monthDay}</span>
                 <span>{item.title}</span>

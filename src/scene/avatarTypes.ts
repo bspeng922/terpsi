@@ -13,7 +13,7 @@ import type { AvatarPalette, EmotionType } from '../types/terpsi';
 import type { ChoreographyFrame } from './choreography';
 import type { EmbeddedAnimationController } from './embeddedMotion';
 import type { HandPoseRig } from './handPoses';
-import type { NativeMotionRig } from './nativeMotion';
+import type { NativeMotionClip, NativeMotionRig } from './nativeMotion';
 import type { MotionBone } from '../types/motions';
 import type { PoseTargets } from './presetActions';
 
@@ -49,6 +49,8 @@ export interface HumanoidRig {
   hips: THREE.Object3D;
   spine: THREE.Object3D;
   chest?: THREE.Object3D;
+  upperChest?: THREE.Object3D;
+  neck?: THREE.Object3D;
   head: THREE.Object3D;
   leftUpperArm: THREE.Object3D;
   leftLowerArm: THREE.Object3D;
@@ -79,11 +81,13 @@ export interface HumanoidRig {
   metrics: RigMetrics;
   applyPalette?: (override?: Partial<AvatarPalette>) => void;
   applyRetargetedPose?: (pose: PoseTargets, speed: number, dt: number) => void;
-  motionRig?: { bones: MotionBone[]; apply: (frame: ChoreographyFrame | null, dt: number) => void };
+  motionRig?: { bones: MotionBone[]; apply: (frame: ChoreographyFrame | null, dt: number, useRestForMissingTracks?: boolean) => void };
   nativeMotionRig?: NativeMotionRig;
   embeddedMotion?: EmbeddedAnimationController;
   handRig?: HandPoseRig;
   springPhysics?: { chainCount: number; update: (dt: number) => void; reset: () => void };
+  syncLegClothing?: (authoredTracks?: ReadonlyMap<string, unknown>) => void;
+  applyJointCorrectives?: (tracks?: Pick<NativeMotionClip, 'rotTracks' | 'posTracks'>) => void;
   footIk?: { apply: (grounded: boolean, dt: number) => void };
   applyFacePose?: (
     emotion: EmotionType,

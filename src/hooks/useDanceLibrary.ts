@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DesktopBridge } from '../desktop';
 import { BUILTIN_MOTION_MAP } from '../scene/builtInMotions';
-import { compileChoreography, STREET_ACTION_IDS, STREET_SEQUENCE_ID, STREET_SHOWCASE, type CompiledChoreography } from '../scene/choreography';
+import { ALL_CHOREOGRAPHY_ACTIONS, compileChoreography, STREET_SEQUENCE_ID, STREET_SHOWCASE, type CompiledChoreography } from '../scene/choreography';
 import { loadNativeMotionUrl } from '../scene/nativeMotion';
 import type { MotionContent, SequenceDraft } from '../types/motions';
 import { useCompanionResource } from './useCompanionResource';
@@ -80,9 +80,16 @@ export function useDanceLibrary(bridge: DesktopBridge, concertId: string | null)
     const sequence = data?.sequences.find((entry) => entry.id === id);
     if (sequence) return sequence;
     const clip = data?.clips.find((entry) => entry.id === id);
-    if (!clip && !STREET_ACTION_IDS.some((action) => action === id)) return undefined;
+    if (!clip && !ALL_CHOREOGRAPHY_ACTIONS.some((action) => action === id)) return undefined;
     const beats = clip ? Math.min(32, Math.max(1, Math.round(clip.duration * 2))) : 8;
     return { name: clip?.name ?? id, bpm: 120, loop: false, steps: [{ motionId: id, beats, transition: 0.5 }] };
   };
-  return { data, error, concertDance, prepare, getSequence };
+
+  const customMotions = useMemo(() => [
+    ...(data?.sequences ?? []).map((seq) => ({ id: seq.id, name: seq.name, format: 'sequence' })),
+    ...(data?.clips ?? []).map((clip) => ({ id: clip.id, name: clip.name, format: clip.format, description: clip.description })),
+    ...Array.from(BUILTIN_MOTION_MAP.values()).map((clip) => ({ id: clip.id, name: clip.name, format: 'builtin' })),
+  ], [data?.clips, data?.sequences]);
+
+  return { data, customMotions, error, concertDance, prepare, getSequence };
 }

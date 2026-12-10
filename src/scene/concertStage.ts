@@ -16,84 +16,49 @@ const surfaceVertex = `
   }
 `;
 
-function createLedWall(renderer: THREE.WebGLRenderer) {
-  // The light pattern is smooth. Draw its motion in a smaller texture and
-  // keep the actual LED grid at the stage's drawing-buffer resolution.
-  const target = new THREE.WebGLRenderTarget(512, 256, { depthBuffer: false });
-  const pattern = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position.xy, 0., 1.);
-      }
-    `,
-    fragmentShader: `
-      uniform float time;
-      varying vec2 vUv;
-      void main() {
-        vec2 p = (vUv - vec2(.5, .34)) * vec2(2., 1.);
-        float radius = length(p);
-        float waves = pow(.5 + .5 * sin(radius * 38. - time * 1.8), 7.);
-        float columns = pow(.5 + .5 * cos(p.x * 43. + sin(p.y * 8. - time) * .85), 10.);
-        float haze = exp(-2.3 * radius) * (.64 + .36 * sin(p.x * 9. - p.y * 7. + time));
-        float edge = smoothstep(.12, .43, abs(p.x)) * (1. - smoothstep(.65, 1., abs(p.x)));
-        float ribbonY = .24 + .12 * sin(abs(p.x) * 7. - time) + .065 * sin(p.x * 19. + time);
-        float ribbon = exp(-18. * abs(p.y - ribbonY));
-        gl_FragColor = vec4(haze, edge * (waves * .083 + columns * .064 + ribbon * .12) * 3.5, 0., 1.);
-      }
-    `,
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pattern);
-  quad.frustumCulled = false;
-  const patternScene = new THREE.Scene();
-  patternScene.add(quad);
-  const patternCamera = new THREE.Camera();
+function createLedWall() {
   const material = new THREE.ShaderMaterial({
-    uniforms: { pattern: { value: target.texture }, energy: { value: 0 }, accent: { value: new THREE.Color(CYAN) } },
+    uniforms: { time: { value: 0 }, energy: { value: 0 }, accent: { value: new THREE.Color(CYAN) } },
     vertexShader: surfaceVertex,
     fragmentShader: `
-      uniform sampler2D pattern;
+      uniform float time;
       uniform float energy;
       uniform vec3 accent;
       varying vec2 vUv;
       void main() {
+        vec2 p = (vUv - vec2(.5, .34)) * vec2(2., 1.);
+        float radius = length(p);
+        float w = .5 + .5 * sin(radius * 38. - time * 1.8);
+        float w2 = w * w;
+        float waves = w2 * w2 * w2 * w;
+        float c = .5 + .5 * cos(p.x * 43. + sin(p.y * 8. - time) * .85);
+        float c2 = c * c;
+        float c4 = c2 * c2;
+        float columns = c4 * c4 * c2;
+        float haze = exp(-2.3 * radius) * (.64 + .36 * sin(p.x * 9. - p.y * 7. + time));
+        float ax = abs(p.x);
+        float edge = smoothstep(.12, .43, ax) * (1. - smoothstep(.65, 1., ax));
+        float ribbonY = .24 + .12 * sin(ax * 7. - time) + .065 * sin(p.x * 19. + time);
+        float ribbon = exp(-18. * abs(p.y - ribbonY));
+        float beam = edge * (waves * .083 + columns * .064 + ribbon * .12);
         vec2 cell = abs(fract(vUv * vec2(275., 122.)) - .5);
         float pixels = 1. - .36 * smoothstep(.35, .49, max(cell.x, cell.y));
-        vec2 light = texture2D(pattern, vUv).rg;
-        vec3 color = vec3(.008, .012, .032) + accent * pixels * (light.r * .055 + light.g * (.55 + energy * .8) / 3.5);
+        vec3 color = vec3(.008, .012, .032) + accent * pixels * (haze * .055 + beam * (.55 + energy * .8));
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }
     `,
     toneMapped: false,
   });
-  let lastTime: number | undefined;
   return {
     material,
     update(time: number, energy: number, accent: THREE.Color) {
-      material.uniforms.accent.value.copy(accent);
+      material.uniforms.time.value = time;
       material.uniforms.energy.value = energy;
-      if (time === lastTime || (lastTime !== undefined && time > lastTime && time - lastTime < .03)) return;
-      pattern.uniforms.time.value = time;
-      const previous = renderer.getRenderTarget();
-      renderer.setRenderTarget(target);
-      try {
-        renderer.render(patternScene, patternCamera);
-        lastTime = time;
-      } finally {
-        renderer.setRenderTarget(previous);
-      }
+      material.uniforms.accent.value.copy(accent);
     },
-    invalidate() { lastTime = undefined; },
     dispose() {
-      target.dispose();
-      quad.geometry.dispose();
-      pattern.dispose();
+      material.dispose();
     },
   };
 }
@@ -131,15 +96,13 @@ function makeBeam(color: number, x: number, y: number, z: number, width: number)
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.025, width, 1, 28, 1, true), material);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.025, width, 1, 12, 1, true), material);
   const source = new THREE.Vector3(x, y, z);
-  const lens = new THREE.Mesh(new THREE.SphereGeometry(.052, 12, 8), new THREE.MeshBasicMaterial({ color }));
-  lens.position.copy(source);
-  return { beam, lens, source, material };
+  return { beam, color, source, material };
 }
 
 function audienceLights() {
-  const count = 460;
+  const count = 260;
   const positions = new Float32Array(count * 3);
   const phases = new Float32Array(count);
   // A fixed layout keeps the crowd in place on re-entry.
@@ -194,12 +157,14 @@ function audienceLights() {
   return new THREE.Points(geometry, material);
 }
 
-export function createConcertStage(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+export function createConcertStage(scene: THREE.Scene, _renderer?: THREE.WebGLRenderer) {
   const group = new THREE.Group();
 
-  const ledWall = createLedWall(renderer);
+  const ledWall = createLedWall();
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(15, 6), ledWall.material);
   wall.position.set(0, 2.15, -5.2);
+  wall.updateMatrix();
+  wall.matrixAutoUpdate = false;
   group.add(wall);
 
   const deck = createConcertDeck(surfaceVertex);
@@ -221,6 +186,8 @@ export function createConcertStage(scene: THREE.Scene, renderer: THREE.WebGLRend
     }
   }
   stripMaterial.color.setHex(0xffffff);
+  trusses.matrixAutoUpdate = false;
+  strips.matrixAutoUpdate = false;
   group.add(trusses, strips);
 
   const beams = [
@@ -231,19 +198,32 @@ export function createConcertStage(scene: THREE.Scene, renderer: THREE.WebGLRend
     makeBeam(MAGENTA, -3.85, .24, -3.2, .48),
     makeBeam(CYAN, 3.85, .24, -3.2, .48),
   ];
-  for (const { beam, lens } of beams) group.add(beam, lens);
+  // Batch all 6 beam lens spheres into a single static InstancedMesh draw call
+  const lenses = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(.052, 10, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    beams.length,
+  );
+  const lensColor = new THREE.Color();
+  beams.forEach(({ beam, color, source }, idx) => {
+    lenses.setMatrixAt(idx, matrix.makeTranslation(source.x, source.y, source.z));
+    lenses.setColorAt(idx, lensColor.setHex(color));
+    group.add(beam);
+  });
+  lenses.matrixAutoUpdate = false;
+  group.add(lenses);
 
   // Keep concert directional lights attached to scene and toggle intensity=0 when hidden
   // so NUM_DIR_LIGHTS stays constant and Three.js never triggers PBR shader recompilation.
+  // StageRuntime's keyLight already covers front fill, so we only add cyan/pink rim accents.
   const cyanLight = new THREE.DirectionalLight(CYAN, 0);
   cyanLight.position.set(-2.3, 2.4, -1.3);
   const pinkLight = new THREE.DirectionalLight(MAGENTA, 0);
   pinkLight.position.set(2.6, 2.7, -1);
-  const frontLight = new THREE.DirectionalLight(0xffeee6, 0);
-  frontLight.position.set(0, 3, 3.9);
-  scene.add(cyanLight, pinkLight, frontLight);
+  scene.add(cyanLight, pinkLight);
 
   const audience = audienceLights();
+  audience.matrixAutoUpdate = false;
   group.add(audience);
   const axis = new THREE.Vector3();
   const target = new THREE.Vector3();
@@ -255,15 +235,13 @@ export function createConcertStage(scene: THREE.Scene, renderer: THREE.WebGLRend
     setVisible(visible: boolean) {
       if (visible) {
         scene.add(group);
-        frontLight.intensity = 0.85;
       } else {
         group.removeFromParent();
         cyanLight.intensity = 0;
         pinkLight.intensity = 0;
-        frontLight.intensity = 0;
       }
     },
-    restoreContext: ledWall.invalidate,
+    restoreContext() {},
     resize(bufferHeight: number, camera: THREE.PerspectiveCamera) {
       audience.material.uniforms.pointScale.value = THREE.MathUtils.clamp(bufferHeight / 720, .65, 1.65);
       speakers.resize(camera);
@@ -309,7 +287,6 @@ export function createConcertStage(scene: THREE.Scene, renderer: THREE.WebGLRend
       for (const material of materials) material.dispose();
       cyanLight.removeFromParent();
       pinkLight.removeFromParent();
-      frontLight.removeFromParent();
       group.removeFromParent();
     },
   };

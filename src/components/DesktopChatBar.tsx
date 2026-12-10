@@ -1,5 +1,5 @@
 /**
- * DesktopChatBar — Compact light-frosted chat input rendered beneath the pet on demand.
+ * DesktopChatBar — Liquid-glass chat input rendered beneath the pet on demand.
  *
  * CALLING SPEC:
  *   <DesktopChatBar
@@ -16,6 +16,7 @@ import { useState, type FormEvent } from 'react';
 import { Mic, Send, Square } from 'lucide-react';
 import type { useSpeechRecording } from '../hooks/useSpeechRecording';
 import { useI18n } from '../i18n';
+import { GlassRefraction } from './GlassRefraction';
 
 interface DesktopChatBarProps {
   petName: string;
@@ -69,6 +70,7 @@ export function DesktopChatBar({
       data-pet-interactive
       className="desktop-chat-pill"
     >
+      <GlassRefraction />
       <label htmlFor="desktop-pet-chat-input" className="sr-only">
         {t('Chat with {name}', { name: petName })}
       </label>

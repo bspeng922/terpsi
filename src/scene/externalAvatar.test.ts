@@ -302,3 +302,191 @@ test('avatar preparation rejects external textures before decoding', async () =>
     /引用了外部贴图或缓冲区/,
   );
 });
+
+test('LegSub shorts helper tracks flipped-rest thigh bones and guards inner-thigh crossing', () => {
+  const rig = buildSyntheticVrmRig(false);
+  const hips = rig.root.children[0].children[0];
+  // In buildSyntheticVrmRig(false), anatRightThigh (children[2]) sits at screen-left (-X) and anatLeftThigh (children[1]) at screen-right (+X)
+  const screenLeftLeg = hips.children[2];
+  const screenRightLeg = hips.children[1];
+  const leftLegSub = new THREE.Object3D();
+  leftLegSub.position.set(-0.1, -0.05, -0.01);
+  hips.add(leftLegSub);
+  const bones = {
+    hips,
+    spine: hips.children[0],
+    head: rig.head,
+    leftUpperArm: rig.leftUpperArm,
+    leftLowerArm: rig.leftUpperArm.children[0],
+    rightUpperArm: rig.rightUpperArm,
+    rightLowerArm: rig.rightUpperArm.children[0],
+    leftUpperLeg: screenLeftLeg,
+    leftLowerLeg: screenLeftLeg.children[0],
+    rightUpperLeg: screenRightLeg,
+    rightLowerLeg: screenRightLeg.children[0],
+    leftLegSub,
+  };
+  const applyPose = createRigRetargeter(rig.root, bones);
+  const restSub = leftLegSub.quaternion.clone();
+
+  // Attempt inward-crossing thighs (-0.15) and deep forward leg lift (-1.1)
+  const pose: PoseTargets = {
+    ...makeDefaultPose(),
+    leftLegX: -1.1,
+    leftLegZ: -0.15,
+    rightLegZ: 0.15,
+  };
+  for (let i = 0; i < 40; i++) applyPose(pose, 20, 0.05);
+  rig.root.updateMatrixWorld(true);
+
+  const shinPos = bones.leftLowerLeg.getWorldPosition(new THREE.Vector3());
+  const hipPos = bones.leftUpperLeg.getWorldPosition(new THREE.Vector3());
+  assert.ok(shinPos.x < hipPos.x - 0.01, `thigh clearance guard must prevent inward crossing: shin.x=${shinPos.x}, hip.x=${hipPos.x}`);
+  assert.ok(leftLegSub.quaternion.angleTo(restSub) > 0.5, 'leftLegSub helper bone must rotate with thigh swing');
+});
+
+function buildNamedSkeletonGlb(names: {
+  hips: string; spine: string; chest: string; upperChest?: string; neck: string; head: string;
+  lShoulder: string; rShoulder: string; lArm: string; rArm: string; lForearm: string; rForearm: string;
+  lHand: string; rHand: string; lFinger1: string; lFinger2: string; lFinger3: string;
+  leftThumb?: readonly [string, string, string];
+  lLeg: string; rLeg: string; lKnee: string; rKnee: string; lFoot: string; rFoot: string; lToe: string; rToe: string;
+}): Uint8Array {
+  const nodes: { name: string; translation?: number[]; mesh?: number; skin?: number; children?: number[] }[] = [
+    { name: 'RootNode', children: [1, 2] },
+    { name: 'BodyMesh', mesh: 0, skin: 0 },
+  ];
+  const add = (name: string, translation: number[], children?: number[]) => {
+    const idx = nodes.length;
+    nodes.push({ name, translation, ...(children ? { children } : {}) });
+    return idx;
+  };
+  // Build bottom-up or reserve indices sequentially:
+  const hipsIdx = 2;
+  const spineIdx = 3;
+  const chestIdx = 4;
+  const upperIdx = names.upperChest ? 5 : -1;
+  const base = names.upperChest ? 6 : 5;
+  const neckIdx = base;
+  const headIdx = base + 1;
+  const lShIdx = base + 2;
+  const lArmIdx = base + 3;
+  const lForIdx = base + 4;
+  const lHandIdx = base + 5;
+  const lF1Idx = base + 6;
+  const lF2Idx = base + 7;
+  const lF3Idx = base + 8;
+  const rShIdx = base + 9;
+  const rArmIdx = base + 10;
+  const rForIdx = base + 11;
+  const rHandIdx = base + 12;
+  const lLegIdx = base + 13;
+  const lKneeIdx = base + 14;
+  const lFootIdx = base + 15;
+  const lToeIdx = base + 16;
+  const rLegIdx = base + 17;
+  const rKneeIdx = base + 18;
+  const rFootIdx = base + 19;
+  const rToeIdx = base + 20;
+
+  add(names.hips, [0, 0.9, 0], [spineIdx, lLegIdx, rLegIdx]);
+  add(names.spine, [0, 0.18, 0], [chestIdx]);
+  const upperParentKids = [neckIdx, lShIdx, rShIdx];
+  if (names.upperChest) {
+    add(names.chest, [0, 0.16, 0], [upperIdx]);
+    add(names.upperChest, [0, 0.14, 0], upperParentKids);
+  } else {
+    add(names.chest, [0, 0.18, 0], upperParentKids);
+  }
+  add(names.neck, [0, 0.12, 0], [headIdx]);
+  add(names.head, [0, 0.12, 0]);
+  add(names.lShoulder, [-0.08, 0.08, 0], [lArmIdx]);
+  add(names.lArm, [-0.1, 0, 0], [lForIdx]);
+  add(names.lForearm, [-0.22, 0, 0], [lHandIdx]);
+  add(names.lHand, [-0.2, 0, 0], [lF1Idx]);
+  add(names.lFinger1, [-0.04, 0, 0], [lF2Idx]);
+  add(names.lFinger2, [-0.03, 0, 0], [lF3Idx]);
+  add(names.lFinger3, [-0.02, 0, 0]);
+  add(names.rShoulder, [0.08, 0.08, 0], [rArmIdx]);
+  add(names.rArm, [0.1, 0, 0], [rForIdx]);
+  add(names.rForearm, [0.22, 0, 0], [rHandIdx]);
+  add(names.rHand, [0.2, 0, 0]);
+  add(names.lLeg, [-0.1, -0.05, 0], [lKneeIdx]);
+  add(names.lKnee, [0, -0.4, 0], [lFootIdx]);
+  add(names.lFoot, [0, -0.4, 0], [lToeIdx]);
+  add(names.lToe, [0, -0.05, 0.12]);
+  add(names.rLeg, [0.1, -0.05, 0], [rKneeIdx]);
+  add(names.rKnee, [0, -0.4, 0], [rFootIdx]);
+  add(names.rFoot, [0, -0.4, 0], [rToeIdx]);
+  add(names.rToe, [0, -0.05, 0.12]);
+  if (names.leftThumb) {
+    const thumbIndex = nodes.length;
+    nodes[lHandIdx].children?.push(thumbIndex);
+    add(names.leftThumb[0], [-0.025, -0.025, 0.025], [thumbIndex + 1]);
+    add(names.leftThumb[1], [-0.025, 0, 0], [thumbIndex + 2]);
+    add(names.leftThumb[2], [-0.02, 0, 0]);
+  }
+
+  const binary = Buffer.alloc(96);
+  [-0.25, 0, 0, 0.25, 0, 0, 0, 1.6, 0].forEach((value, index) => binary.writeFloatLE(value, index * 4));
+  for (const offset of [48, 64, 80]) binary.writeFloatLE(1, offset);
+  const jointCount = nodes.length - 2;
+  return makeGlb(binary, {
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.25, 0, 0], max: [0.25, 1.6, 0] },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'VEC4' },
+      { bufferView: 2, componentType: 5126, count: 3, type: 'VEC4' },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 12 },
+      { buffer: 0, byteOffset: 48, byteLength: 48 },
+    ],
+    skins: [{ joints: Array.from({ length: jointCount }, (_, i) => i + hipsIdx) }],
+    nodes,
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, JOINTS_0: 1, WEIGHTS_0: 2 } }] }],
+  });
+}
+
+test('UE4/UE5 Mannequin and MMD Japanese GLB skeletons bind full humanoid chains and fingers', async () => {
+  const ueGlb = buildNamedSkeletonGlb({
+    hips: 'pelvis', spine: 'spine_01', chest: 'spine_02', upperChest: 'spine_03', neck: 'neck_01', head: 'head',
+    lShoulder: 'clavicle_l', rShoulder: 'clavicle_r', lArm: 'upperarm_l', rArm: 'upperarm_r',
+    lForearm: 'lowerarm_l', rForearm: 'lowerarm_r', lHand: 'hand_l', rHand: 'hand_r',
+    lFinger1: 'index_01_l', lFinger2: 'index_02_l', lFinger3: 'index_03_l',
+    lLeg: 'thigh_l', rLeg: 'thigh_r', lKnee: 'calf_l', rKnee: 'calf_r',
+    lFoot: 'foot_l', rFoot: 'foot_r', lToe: 'ball_l', rToe: 'ball_r',
+  });
+  const ueRig = await loadExternalAvatarSource({ name: 'ue_mannequin.glb', bytes: ueGlb }, false);
+  try {
+    assert.equal(ueRig.motionSupport, 'full');
+    assert.equal(ueRig.spine.userData.name ?? ueRig.spine.name, 'spine_01');
+    assert.equal(ueRig.chest?.userData.name ?? ueRig.chest?.name, 'spine_02');
+    assert.equal(ueRig.upperChest?.userData.name ?? ueRig.upperChest?.name, 'spine_03');
+    assert.equal(ueRig.leftToes?.userData.name ?? ueRig.leftToes?.name, 'ball_l');
+    assert.equal(ueRig.rightToes?.userData.name ?? ueRig.rightToes?.name, 'ball_r');
+    assert.equal(ueRig.handRig?.fingerCount, 3);
+  } finally {
+    ueRig.dispose();
+  }
+
+  const mmdGlb = buildNamedSkeletonGlb({
+    hips: 'センター', spine: '上半身', chest: '上半身２', neck: '首', head: '頭',
+    lShoulder: '左肩', rShoulder: '右肩', lArm: '左腕', rArm: '右腕',
+    lForearm: '左ひじ', rForearm: '右ひじ', lHand: '左手首', rHand: '右手首',
+    lFinger1: '左人差し指１', lFinger2: '左人差し指２', lFinger3: '左人差し指３',
+    leftThumb: ['左親指０', '左親指１', '左親指２'],
+    lLeg: '左足', rLeg: '右足', lKnee: '左ひざ', rKnee: '右ひざ',
+    lFoot: '左足首', rFoot: '右足首', lToe: '左つま先', rToe: '右つま先',
+  });
+  const mmdRig = await loadExternalAvatarSource({ name: 'mmd_jp.glb', bytes: mmdGlb }, false);
+  try {
+    assert.equal(mmdRig.motionSupport, 'full');
+    assert.equal(mmdRig.hips.userData.name ?? mmdRig.hips.name, 'センター');
+    assert.equal(mmdRig.chest?.userData.name ?? mmdRig.chest?.name, '上半身２');
+    assert.equal(mmdRig.leftToes?.userData.name ?? mmdRig.leftToes?.name, '左つま先');
+    assert.equal(mmdRig.handRig?.fingerCount, 6);
+  } finally {
+    mmdRig.dispose();
+  }
+});

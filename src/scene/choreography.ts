@@ -1,11 +1,12 @@
 import { DiscreteInterpolant, LinearInterpolant, QuaternionLinearInterpolant, type Interpolant } from 'three';
-import { STREET_ACTIONS, validateSequence } from '../../desktop/motion-format.mjs';
+import { PRESET_ACTION_IDS, STREET_ACTIONS, validateSequence } from '../../desktop/motion-format.mjs';
 import { getBuiltInMotionContent, getBuiltInMotionMeta, isBuiltInMotionId } from './builtInMotions';
-import type { MotionBone, MotionContent, SequenceDraft, SequenceStep } from '../types/motions';
+import type { MotionBone, MotionContent, PoseKeyframe, SequenceDraft, SequenceStep } from '../types/motions';
 import type { ActionType, AudioAnalysisFrame, BuiltInAvatarId } from '../types/terpsi';
 
 type DanceAction = Exclude<ActionType, 'none'>;
 export const STREET_ACTION_IDS = STREET_ACTIONS as readonly DanceAction[];
+export const ALL_CHOREOGRAPHY_ACTIONS = PRESET_ACTION_IDS as readonly DanceAction[];
 export const STREET_SEQUENCE_ID = 'sequence-street-showcase';
 export const STREET_SHOWCASE: SequenceDraft = {
   name: '街舞串烧', bpm: 120, loop: true,
@@ -15,6 +16,7 @@ export const STREET_SHOWCASE: SequenceDraft = {
 interface MotionClip {
   duration: number;
   channels: Map<MotionBone | 'lift' | 'rootPos', Interpolant>;
+  poseKeyframes?: PoseKeyframe[];
   nativeTarget?: BuiltInAvatarId;
   nativeUrl?: string;
 }
@@ -36,7 +38,7 @@ export interface ChoreographyFrame {
 export function compileChoreography(sequence: SequenceDraft, contents: ReadonlyMap<string, MotionContent> = new Map()) {
   const validated = validateSequence(
     sequence,
-    (id: string) => STREET_ACTIONS.includes(id) || isBuiltInMotionId(id) || contents.has(id),
+    (id: string) => PRESET_ACTION_IDS.includes(id) || isBuiltInMotionId(id) || contents.has(id),
   );
   let length = 0;
   const clips = new Map<string, MotionClip>();
@@ -56,6 +58,7 @@ export function compileChoreography(sequence: SequenceDraft, contents: ReadonlyM
       clip = {
         duration: content.duration,
         channels,
+        poseKeyframes: content.poseKeyframes,
         nativeTarget: meta?.nativeTarget,
         nativeUrl: meta?.nativeUrl,
       };

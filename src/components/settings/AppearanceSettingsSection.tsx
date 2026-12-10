@@ -5,7 +5,7 @@
  *   <AppearanceSettingsSection ...props />
  *   Side effects: Updates the OS login item and emits appearance preference changes.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { AudioLines, Layers, Moon, Palette, RotateCcw, Sun } from 'lucide-react';
 import type { LoginItemStatus } from '../../desktop';
 import { useI18n } from '../../i18n';
@@ -171,6 +171,7 @@ export function AppearanceSettingsSection({
             value={petScale}
             aria-label={t('Avatar scale')}
             onChange={(event) => onScaleChange(Number(event.target.value))}
+            style={{ '--range-progress': `${100 * (petScale - MIN_PET_SCALE) / (MAX_PET_SCALE - MIN_PET_SCALE)}%` } as CSSProperties}
             className="terpsi-range"
           />
           <button type="button" className="desktop-secondary desktop-compact-btn" onClick={onResetPosition}>

@@ -1,14 +1,16 @@
 /**
- * ControlPanelShell — Unified light-theme settings workspace with left navigation menu and right content pane.
+ * ControlPanelShell — Settings workspace with left navigation menu and right content pane.
  *
  * CALLING SPEC:
  *   <ControlPanelShell ...props />
  *   Side effects: None; delegates all state updates via callbacks.
  */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bot,
   BookOpen,
+  Footprints,
+  ListMusic,
   Moon,
   Music,
   Palette,
@@ -16,7 +18,6 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
-  UserRound,
 } from 'lucide-react';
 import type { AiSettings, PanelTab, SystemAudioStatus } from '../desktop';
 import { getStageDisplayLabel } from '../engine/danceStateMachine';
@@ -36,8 +37,10 @@ import type {
   TrackInfo,
 } from '../types/terpsi';
 import { AiSettingsTab } from './AiSettingsTab';
-import { AvatarTab } from './AvatarTab';
+import { AvatarSelectionSection } from './AvatarSelectionSection';
+import { GlassRefraction } from './GlassRefraction';
 import { LocaleMenu } from './LocaleMenu';
+import { PresetActionsSection } from './PresetActionsSection';
 import { SkillLibraryTab, type SkillLibraryTabProps } from './SkillLibraryTab';
 import { ChatterSection } from './settings/ChatterSection';
 import { DanceLibrary, type DanceLibraryProps } from './DanceLibrary';
@@ -58,9 +61,10 @@ const MENU_GROUPS: ReadonlyArray<{ title: string; items: ReadonlyArray<MenuItem>
   {
     title: 'Companion & Daily',
     items: [
-      { id: 'persona', label: 'My Companion', subtitle: 'Customize name, wake word, 3D avatar, motions, and SOUL.md', icon: Sparkles },
+      { id: 'persona', label: 'My Companion', subtitle: 'Customize name, wake word, 3D avatar, and SOUL.md', icon: Sparkles },
       { id: 'appearance', label: 'Desktop Habits', subtitle: 'Size, window layer, lighting, audio ring, and companion rhythm', icon: Palette },
-      { id: 'music', label: 'Music Stage', subtitle: 'Audio sources, real-time beat spectrum, and dance motion library', icon: Music },
+      { id: 'motions', label: 'Motion Library', subtitle: 'Preset actions, signature moves, AI custom motions, and beat choreography', icon: Footprints },
+      { id: 'music', label: 'Music Stage', subtitle: 'Audio sources and real-time beat spectrum', icon: Music },
     ],
   },
   {
@@ -258,18 +262,19 @@ export function ControlPanelShell(props: ControlPanelShellProps) {
 
   const { t, localizeDanceStage } = useI18n();
   const panelRef = useRef<HTMLElement | null>(null);
+  const [motionSubTab, setMotionSubTab] = useState<'choreography' | 'builtin'>('choreography');
   const effectiveSection: PanelTab = activeSection === 'avatar' ? 'persona' : activeSection;
-  const isCompanionSection = effectiveSection === 'persona';
   const currentMenu = ALL_MENU_ITEMS.find((item) => item.id === effectiveSection) ?? ALL_MENU_ITEMS[0];
   const CurrentIcon = currentMenu.icon;
 
   useEffect(() => {
     panelRef.current?.ownerDocument.defaultView?.scrollTo({ top: 0 });
-  }, [activeSection]);
+  }, [activeSection, motionSubTab]);
 
   return (
     <main ref={panelRef} className="desktop-panel" onDragOver={(event) => event.preventDefault()} onDrop={onDropFile}>
       <header className="desktop-panel-header">
+        <GlassRefraction />
         <div className="desktop-panel-header-inner">
           <div className="desktop-panel-brand">
             <div className="desktop-panel-title-row">
@@ -318,7 +323,7 @@ export function ControlPanelShell(props: ControlPanelShellProps) {
             ))}
           </nav>
 
-          <div className="settings-body" key={activeSection}>
+          <div className="settings-body" key={effectiveSection}>
             <div className="settings-pane-intro">
               <span className="settings-pane-icon" aria-hidden="true">
                 <CurrentIcon size={17} />
@@ -327,39 +332,56 @@ export function ControlPanelShell(props: ControlPanelShellProps) {
                 <h2 className="settings-pane-title">{t(currentMenu.label)}</h2>
                 <p className="settings-note">{t(currentMenu.subtitle)}</p>
               </div>
-              {isCompanionSection && (
-                <div className="settings-segmented" role="tablist" aria-label={t('Companion sub-tabs')}>
+              {effectiveSection === 'motions' && (
+                <div className="settings-segmented" role="tablist" aria-label={t('Motion sub-tabs')}>
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={activeSection === 'persona'}
-                    onClick={() => onSelectSection('persona')}
+                    aria-selected={motionSubTab === 'choreography'}
+                    onClick={() => setMotionSubTab('choreography')}
                   >
-                    <Sparkles size={13} aria-hidden="true" />
-                    {t('Identity & Persona')}
+                    <ListMusic size={13} aria-hidden="true" />
+                    {t('Beat Choreography')}
                   </button>
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={activeSection === 'avatar'}
-                    onClick={() => onSelectSection('avatar')}
+                    aria-selected={motionSubTab === 'builtin'}
+                    onClick={() => setMotionSubTab('builtin')}
                   >
-                    <UserRound size={13} aria-hidden="true" />
-                    {t('Avatar & Motions')}
+                    <Footprints size={13} aria-hidden="true" />
+                    {t('Built-in Motions')}
                   </button>
                 </div>
               )}
             </div>
-            {activeSection === 'persona' && (
-              <PersonaSettingsSection
-                petName={petName}
-                persona={persona}
-                personaDescription={personaDescription}
-                wakeVoice={skillLibrary.wakeVoice}
-                onPetNameChange={onPetNameChange}
-                onPersonaChange={onPersonaChange}
-                onPersonaDescriptionChange={onPersonaDescriptionChange}
-              />
+            {effectiveSection === 'persona' && (
+              <div className="settings-stack">
+                <AvatarSelectionSection
+                  avatarId={avatarId}
+                  customAvatars={customAvatars}
+                  activeCustomAvatarId={activeCustomAvatarId}
+                  loadingCustomAvatarId={loadingCustomAvatarId}
+                  avatarStatus={avatarStatus}
+                  petScale={petScale}
+                  backdropId={backdropId}
+                  onSelectAvatar={onSelectAvatar}
+                  onSelectCustomAvatar={onSelectCustomAvatar}
+                  onDeleteCustomAvatar={onDeleteCustomAvatar}
+                  onRotateCustomAvatar={onRotateCustomAvatar}
+                  onImportModel={onImportModel}
+                  onOpenAppearance={() => onSelectSection('appearance')}
+                />
+                <PersonaSettingsSection
+                  petName={petName}
+                  persona={persona}
+                  personaDescription={personaDescription}
+                  wakeVoice={skillLibrary.wakeVoice}
+                  onPetNameChange={onPetNameChange}
+                  onPersonaChange={onPersonaChange}
+                  onPersonaDescriptionChange={onPersonaDescriptionChange}
+                />
+              </div>
             )}
 
             {activeSection === 'memory' && <>
@@ -404,29 +426,18 @@ export function ControlPanelShell(props: ControlPanelShellProps) {
               />
             )}
 
-            {activeSection === 'avatar' && (
-              <section className="settings-section">
-                <AvatarTab
-                  avatarId={avatarId}
-                  customAvatars={customAvatars}
-                  activeCustomAvatarId={activeCustomAvatarId}
-                  loadingCustomAvatarId={loadingCustomAvatarId}
-                  avatarStatus={avatarStatus}
-                  petScale={petScale}
-                  backdropId={backdropId}
-                  onSelectAvatar={onSelectAvatar}
-                  onSelectCustomAvatar={onSelectCustomAvatar}
-                  onDeleteCustomAvatar={onDeleteCustomAvatar}
-                  onRotateCustomAvatar={onRotateCustomAvatar}
-                  onImportModel={onImportModel}
-                  onTriggerPose={onTriggerPose}
-                  onPlayBuiltInMotion={(id) => void danceLibrary.onPlay(id, false)}
-                  onOpenAppearance={() => onSelectSection('appearance')}
-                />
-              </section>
+            {effectiveSection === 'motions' && (
+              motionSubTab === 'choreography'
+                ? <DanceLibrary {...danceLibrary} />
+                : (
+                  <PresetActionsSection
+                    onTriggerPose={onTriggerPose}
+                    onPlayBuiltInMotion={(id) => void danceLibrary.onPlay(id, false)}
+                  />
+                )
             )}
 
-            {activeSection === 'music' && <>
+            {effectiveSection === 'music' && (
               <section className="settings-section">
                 <MusicTab
                   currentTrack={currentTrack}
@@ -447,8 +458,7 @@ export function ControlPanelShell(props: ControlPanelShellProps) {
                   onRequestCommentary={onRequestCommentary}
                 />
               </section>
-              <DanceLibrary {...danceLibrary} />
-            </>}
+            )}
 
             {activeSection === 'mcp' && (
               <SkillLibraryTab {...skillLibrary} onOpenBrain={() => onSelectSection('ai')} />

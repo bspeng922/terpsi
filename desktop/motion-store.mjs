@@ -1,7 +1,14 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { boundedText } from './companion-db.mjs';
-import { BUILTIN_MOTION_IDS, STREET_ACTIONS, validateMotionTracks, validateSequence } from './motion-format.mjs';
+import {
+  BUILTIN_MOTION_IDS,
+  extractPoseKeyframeBones,
+  PRESET_ACTION_IDS,
+  validateMotionTracks,
+  validatePoseKeyframes,
+  validateSequence,
+} from './motion-format.mjs';
 
 export function createMotionStore(database, notify) {
   database.exec(`
@@ -35,12 +42,38 @@ export function createMotionStore(database, notify) {
     },
     import(input) {
       const name = boundedText(input?.name, 80);
-      const fileName = path.win32.basename(boundedText(input?.fileName, 160));
-      const { format, duration, tracks } = input ?? {};
-      if (!name || !fileName || !['vrma', 'glb', 'bvh', 'vmd'].includes(format)) {
-        throw new Error('请填写动作名称并选择 VRMA、GLB、BVH 或 VMD 文件。');
+      const rawFileName = boundedText(input?.fileName, 160);
+      const fileName = path.win32.basename(rawFileName || (input?.format === 'ai' ? 'ai-motion.json' : ''));
+      const { format, duration, tracks, poseKeyframes } = input ?? {};
+      if (!name || !fileName || !['vrma', 'glb', 'bvh', 'vmd', 'ai'].includes(format)) {
+        throw new Error('请填写动作名称并选择 VRMA、GLB、BVH、VMD 或 AI 自定义动作。');
       }
       if (countClips.get().count >= 64) throw new Error('动作库已满，最多保存 64 个导入片段。');
+      const description = boundedText(input?.description, 240);
+      if (format === 'ai') {
+        const sanitizedKeyframes = validatePoseKeyframes(poseKeyframes, duration);
+        const entry = {
+          id: `motion-${randomUUID()}`,
+          name,
+          fileName,
+          format,
+          duration: Number(duration),
+          bones: extractPoseKeyframeBones(sanitizedKeyframes),
+          ...(description ? { description } : {}),
+        };
+        addClip.run(
+          entry.id,
+          JSON.stringify(entry),
+          JSON.stringify({
+            duration: Number(duration),
+            tracks: [],
+            poseKeyframes: sanitizedKeyframes,
+            ...(description ? { description } : {}),
+          }),
+        );
+        changed();
+        return entry;
+      }
       validateMotionTracks(tracks, duration);
       const sanitizedTracks = tracks.map(({ bone, times, values, step }) => ({
         bone,
@@ -69,7 +102,7 @@ export function createMotionStore(database, notify) {
         throw new Error('这份编舞已经修改，请重新打开后保存。');
       }
       if (!prior && countSequences.get().count >= 24) throw new Error('最多保存 24 份自定义编舞。');
-      const content = validateSequence(input, (id) => STREET_ACTIONS.includes(id) || BUILTIN_MOTION_IDS.includes(id) || Boolean(hasClip.get(id)));
+      const content = validateSequence(input, (id) => PRESET_ACTION_IDS.includes(id) || BUILTIN_MOTION_IDS.includes(id) || Boolean(hasClip.get(id)));
       const entry = { id: prior ? input.id : `sequence-${randomUUID()}`, name, revision: randomUUID(), ...content };
       saveSequence.run(entry.id, entry.revision, JSON.stringify(entry));
       changed();

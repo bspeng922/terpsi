@@ -70,7 +70,7 @@ export function createAgentSkillStore(database, onChange = () => {}) {
     const { id, hash } = manifest;
     const current = stateOf(id);
     if (current?.hash === hash && Boolean(current.enabled) === enabled) return false;
-    if (!current && currentSkills.all().length >= SKILL_LIMIT) throw new Error('技能库已满，请先卸下一项 Agent Skill。');
+    if (!current && currentSkills.all().length >= SKILL_LIMIT) throw new Error('Agent Skill 已达上限，请先卸下一项 Agent Skill。');
     activate(id, hash, enabled);
     putVersion.run(id, hash, JSON.stringify(manifest), JSON.stringify(content), Date.now());
     prune.run(id, hash, id, hash, VERSION_LIMIT - 1);
@@ -152,7 +152,7 @@ export function createAgentSkillStore(database, onChange = () => {}) {
     review(input) {
       const state = stateOf(input?.id);
       const draft = state && draftBySkill.get(state.id);
-      if (!draft || draft.id !== input.draftId || draft.baseHash !== state.hash) throw new Error('这份草稿已失效，请刷新技能库。');
+      if (!draft || draft.id !== input.draftId || draft.baseHash !== state.hash) throw new Error('这份草稿已失效，请刷新「能力天赋」。');
       if (input.action !== 'accept' && input.action !== 'dismiss') throw new Error('草稿操作无效。');
       transaction(database, () => {
         if (input.action === 'accept') {

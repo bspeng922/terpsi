@@ -48,22 +48,29 @@ export const EN_BUNDLE: LocaleBundle = {
     dance_waacking: 'Waacking', dance_house: 'House', dance_shuffle: 'Shuffle', dance_ballet_turn: 'Ballet Turn',
     hair_flip: 'Hair Flip', finger_gun: 'Finger Gun', cheer_pom: 'Cheer Pom', headphone_vibe: 'Headphone Vibe',
     shy_fidget: 'Shy Fidget', magic_twirl: 'Magic Twirl', camera_pose: 'Camera Pose', stretch_yawn: 'Big Stretch',
+    hug_open: 'Warm Hug', angry_stomp: 'Angry Stomp', cry_sob: 'Cry & Sob', defeat_slump: 'Defeat Slump',
+    frustrated_shake: 'Frustrated', scared_tremble: 'Scared Tremble', freaky_wiggle: 'Goofy Wiggle', swagger_strut: 'Swagger Strut',
+    sing_idol: 'Sing Idol', spin_turn: 'Graceful Turn', fold_arms: 'Fold Arms', sit_relax: 'Sit & Relax',
+    make_call: 'Phone Call', play_mobile: 'Mobile Game', play_gamepad: 'Video Game', scratch_head: 'Scratch Head',
+    basketball_shot: 'Jump Shot', dribble_ball: 'Dribble', front_kick: 'Front Kick', baseball_pitch: 'Baseball Pitch',
+    volleyball_spike: 'Volleyball Spike', warm_up_stretch: 'Warm Up', surf_balance: 'Surf Balance', slash_combo: 'Sword Slash',
+    shoot_aim: 'Aim & Shoot', lift_heavy: 'Lift Heavy', flee_sprint: 'Panic Flee',
   },
   builtinMotions: {
     'builtin-nanally-skill': {
-      name: 'Nanally · Skill Combo',
+      name: 'Skill Combo',
       description: 'Full 7.7s combat skill: crouch, 360° aerial spin strike, and finisher pose (native full-rig on Nanally)',
     },
     'builtin-nanally-spin': {
-      name: 'Nanally · Spin Strike',
+      name: 'Spin Strike',
       description: 'Snappy 3.6s aerial spin highlight for quick showcase or 8-beat choreography',
     },
     'builtin-lacrimosa-show': {
-      name: 'Lacrimosa · Stage Showcase',
+      name: 'Stage Showcase',
       description: 'Graceful 13.2s seamless looping idle performance (native full-rig on Lacrimosa)',
     },
     'builtin-shibahu-show': {
-      name: 'Shibahu · Groove Solo',
+      name: 'Groove Solo',
       description: 'Upbeat 10.6s rhythm dance and stylish turn (native full-rig on Shibahu)',
     },
   },

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bone, Group } from 'three';
 import { compileChoreography, playChoreography, STREET_SHOWCASE } from './choreography';
+import { evaluatePoseKeyframes } from './poseKeyframeEval';
 import { inspectMotionFile } from './motionImport';
 import { createMotionRig } from './motionRig';
 import type { AudioAnalysisFrame } from '../types/terpsi';
@@ -75,4 +76,35 @@ test('choreography transitions, loops and follows the live tempo when configured
   const live = { ...quiet, isPlaying: true };
   synced(live, 0);
   assert.equal(synced(live, 4)?.from?.action, 'dance_locking');
+});
+
+test('poseKeyframeEval interpolates AI keyframes and choreography compiles AI clips with all preset actions', () => {
+  const keyframes = [
+    { at: 0, rightArmZ: -0.3, rootYaw: 0, rightHandPose: 'relaxed' as const, emotion: 'happy' as const },
+    { at: 0.5, rightArmZ: -2.1, rootYaw: Math.PI, rightHandPose: 'peace' as const, emotion: 'excited' as const },
+    { at: 1, rightArmZ: -0.3, rootYaw: Math.PI * 2, rightHandPose: 'relaxed' as const, emotion: 'happy' as const },
+  ];
+  const quarter = evaluatePoseKeyframes(keyframes, 0.25);
+  assert.ok(Math.abs((quarter.pose.rightArmZ ?? 0) - -1.2) < 0.001);
+  assert.ok(Math.abs((quarter.pose.rootYaw ?? 0) - Math.PI * 0.5) < 0.001);
+  assert.equal(quarter.pose.rightHandPose, 'peace');
+  assert.equal(quarter.emotion, 'excited');
+
+  const compiled = compileChoreography(
+    {
+      name: 'AI Stage',
+      bpm: 120,
+      loop: false,
+      steps: [
+        { motionId: 'motion-ai-1', beats: 4, transition: 0.5 },
+        { motionId: 'heart_hands', beats: 4, transition: 0.5 },
+      ],
+    },
+    new Map([['motion-ai-1', { duration: 2.0, tracks: [], poseKeyframes: keyframes }]]),
+  );
+  const tick = playChoreography(compiled);
+  const first = tick(quiet, 0);
+  assert.equal(first?.from?.clip?.poseKeyframes?.length, 3);
+  const second = tick(quiet, 2.1);
+  assert.equal(second?.from?.action, 'heart_hands');
 });

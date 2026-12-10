@@ -1,5 +1,5 @@
 /**
- * LocaleMenu — Custom warm-paper dropdown language switcher safe for detached Electron portals.
+ * LocaleMenu — Glass dropdown language switcher safe for detached Electron portals.
  *
  * CALLING SPEC:
  *   <LocaleMenu locale={AppLocale} onChange={(locale: AppLocale) => void} />
@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import { LOCALE_OPTIONS, useI18n, type AppLocale } from '../i18n';
+import { GlassRefraction } from './GlassRefraction';
 
 interface LocaleMenuProps {
   locale: AppLocale;
@@ -56,30 +57,33 @@ export function LocaleMenu({ locale, onChange }: LocaleMenuProps) {
       </button>
 
       {open && (
-        <ul id={menuId} role="listbox" aria-label={t('Interface Language')} className="locale-menu-popover">
-          {LOCALE_OPTIONS.map((opt) => {
-            const active = opt.id === locale;
-            return (
-              <li key={opt.id} role="option" aria-selected={active}>
-                <button
-                  type="button"
-                  data-locale={opt.id}
-                  onClick={() => {
-                    onChange(opt.id);
-                    setOpen(false);
-                  }}
-                  className={`locale-menu-option${active ? ' is-active' : ''}`}
-                >
-                  <span className="locale-menu-option-name">{opt.nativeLabel}</span>
-                  <span className="locale-menu-option-meta">
-                    <span className="locale-menu-code">{opt.shortLabel}</span>
-                    {active && <Check size={13} className="locale-menu-check" aria-hidden="true" />}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="locale-menu-popover">
+          <GlassRefraction />
+          <ul id={menuId} role="listbox" aria-label={t('Interface Language')}>
+            {LOCALE_OPTIONS.map((opt) => {
+              const active = opt.id === locale;
+              return (
+                <li key={opt.id} role="option" aria-selected={active}>
+                  <button
+                    type="button"
+                    data-locale={opt.id}
+                    onClick={() => {
+                      onChange(opt.id);
+                      setOpen(false);
+                    }}
+                    className={`locale-menu-option${active ? ' is-active' : ''}`}
+                  >
+                    <span className="locale-menu-option-name">{opt.nativeLabel}</span>
+                    <span className="locale-menu-option-meta">
+                      <span className="locale-menu-code">{opt.shortLabel}</span>
+                      {active && <Check size={13} className="locale-menu-check" aria-hidden="true" />}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );

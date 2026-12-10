@@ -223,7 +223,7 @@ export function createFileSkill({ saved, persist, trash, move = safeMoveFile, pr
   const status = () => ({ root: grant?.path ?? null, revision });
 
   function authorizedRoot() {
-    if (!grant) throw new Error('请先在技能库选择文件工作目录。');
+    if (!grant) throw new Error('请先在「能力天赋」中选择文件工作目录。');
     const stat = statOrMissing(grant.path);
     if (!stat?.isDirectory() || identity(stat) !== grant.identity) throw new Error('工作目录已变更，请重新授权。');
     verifyEntry(grant.path, stat);

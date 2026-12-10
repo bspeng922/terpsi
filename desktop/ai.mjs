@@ -21,9 +21,15 @@
  *   }
  *   Side effects: Validated outbound HTTP requests to configured AI provider endpoints only.
  */
+import {
+  buildChoreographyPrompt,
+  buildCustomMotionPrompt,
+  sanitizeGeneratedChoreography,
+  sanitizeGeneratedMotion,
+} from './ai-motion.mjs';
 import { buildChatSystemPrompt, languageRule, normalizeChatHistory, personaPrompt } from './ai-prompts.mjs';
 import { normalizeLocale } from './desktop-i18n.mjs';
-import { BUILTIN_TOOLS, filterToolsByAllowed, LOAD_SKILL, READ_SKILL_REFERENCE, sanitizeExternalTool, validToolArgs } from './ai-tools.mjs';
+import { BUILTIN_TOOLS, filterToolsByAllowed, LOAD_SKILL, READ_SKILL_REFERENCE, REALTIME_ACTION_TOOLS, sanitizeExternalTool, validToolArgs } from './ai-tools.mjs';
 import { FILE_TOOLS } from './file-skill.mjs';
 import { readHttpBody } from './http-body.mjs';
 import { validateOutboundUrl } from './net-guard.mjs';
@@ -464,6 +470,25 @@ export function createAiService(getSettings, decryptKey) {
       }], [], { signal });
     },
 
+    async generateMotion(body, signal) {
+      const description = clean(body?.description, 600);
+      if (!description) throw new Error('请输入想要生成的动作描述');
+      const locale = normalizeLocale(body?.locale, 'zh-CN');
+      const { system, user } = buildCustomMotionPrompt(description, locale);
+      const { reply } = await complete(system, [{ role: 'user', content: user }], [], { signal, maxTokens: 2048 });
+      return sanitizeGeneratedMotion(reply, description);
+    },
+
+    async generateChoreography(body, knownMotion, signal) {
+      const description = clean(body?.description, 800);
+      if (!description) throw new Error('请输入想要编排的舞蹈或表演描述');
+      const locale = normalizeLocale(body?.locale, 'zh-CN');
+      const catalog = Array.isArray(body?.catalog) ? body.catalog : [];
+      const { system, user } = buildChoreographyPrompt(description, catalog, locale);
+      const { reply } = await complete(system, [{ role: 'user', content: user }], [], { signal, maxTokens: 2048 });
+      return sanitizeGeneratedChoreography(reply, knownMotion, description.slice(0, 24));
+    },
+
     async image(prompt, signal) {
       const text = clean(prompt, 4000);
       if (!text) throw new Error('请输入图片描述');
@@ -523,10 +548,16 @@ export function createAiService(getSettings, decryptKey) {
       const memoryHint = Array.isArray(body?.memoryFacts) && body.memoryFacts.length
         ? `\nKey facts you remember about the user: ${body.memoryFacts.slice(0, 5).join('; ')}`
         : '';
+      const customMotions = Array.isArray(body?.customMotions) && body.customMotions.length
+        ? `\nSaved custom motions/routines: ${JSON.stringify(body.customMotions.slice(0, 30))}`
+        : '';
+      const actionHint = 'When the user asks you to perform a pose, gesture, or dance (e.g. "做个xx动作"), call trigger_dance_move for presets or perform_custom_motion for saved/custom motions.';
       form.set('session', JSON.stringify({
         type: 'realtime',
         model,
-        instructions: `${personaPrompt(body.persona, body.petName, body.personaDescription)}\n${languageRule(locale)}\nSpeak briefly and naturally.${memoryHint}`,
+        instructions: `${personaPrompt(body.persona, body.petName, body.personaDescription)}\n${languageRule(locale)}\nSpeak briefly and naturally.\n${actionHint}${memoryHint}${customMotions}`,
+        tools: REALTIME_ACTION_TOOLS,
+        tool_choice: 'auto',
       }));
       const { bytes } = await request(provider, 'realtime/calls', {
         method: 'POST',

@@ -47,15 +47,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       );
     }
     return (
-      <div style={{ padding: '24px', fontFamily: 'system-ui, sans-serif', color: '#1f2937' }} role="alert">
-        <h3 style={{ margin: '0 0 8px', fontSize: '15px' }}>{translateText('{label} encountered an error', { label: this.props.label })}</h3>
-        <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#6b7280' }}>
+      <div className="settings-section m-5" role="alert">
+        <h3 className="settings-heading">{translateText('{label} encountered an error', { label: this.props.label })}</h3>
+        <p className="settings-note">
           {this.state.error.message || translateText('An unexpected rendering error occurred.')}
         </p>
         <button
           type="button"
           onClick={this.handleReset}
-          style={{ padding: '6px 14px', borderRadius: '8px', border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer' }}
+          className="desktop-secondary"
         >
           {translateText('Reload Panel')}
         </button>

@@ -5,6 +5,7 @@ import type { HumanoidRig } from './avatarTypes';
 import { resolveActionHandPoses } from './handPoses';
 import { createIdleDirectorState, stepIdleDirector, type IdleDirectorState } from './idleDirector';
 import { getCachedNativeMotion } from './nativeMotion';
+import { evaluatePoseKeyframes } from './poseKeyframeEval';
 import { ACTION_POSES, danceComboPose, type PoseContext, type PoseFunction, type PosePartial, type PoseTargets } from './presetActions';
 import { STREET_ACTION_IDS, type ChoreographyFrame, type ChoreographyStepFrame } from './choreography';
 
@@ -25,6 +26,12 @@ export interface AnimatorContext {
   lookY: number;
   idleDirector: IdleDirectorState;
   wasNativeMotion: boolean;
+  poseBuf: PoseTargets;
+  choreoFromBuf: PoseTargets;
+  choreoToBuf: PoseTargets;
+  choreoOutBuf: PoseTargets;
+  poseContextBuf: PoseContext;
+  actionContextBuf: PoseContext;
 }
 
 export function createAnimatorContext(): AnimatorContext {
@@ -42,6 +49,12 @@ export function createAnimatorContext(): AnimatorContext {
     lookY: 0,
     idleDirector: createIdleDirectorState(),
     wasNativeMotion: false,
+    poseBuf: basePose(),
+    choreoFromBuf: basePose(),
+    choreoToBuf: basePose(),
+    choreoOutBuf: basePose(),
+    poseContextBuf: { p: 0, half: 0, bass: 0, mid: 0, high: 0, energy: 0.1, lookX: 0, lookY: 0 },
+    actionContextBuf: { p: 0, half: 0, bass: 0, mid: 0, high: 0, energy: 0.1, lookX: 0, lookY: 0 },
   };
 }
 
@@ -240,25 +253,107 @@ export const ROUTINE_POSES: Record<DanceRoutine, PoseFunction> = {
   }),
 };
 
-function mergePose(base: PoseTargets, partial: PosePartial): PoseTargets {
-  return { ...base, ...partial };
+type NumericPoseJoint = Exclude<keyof PoseTargets, 'spinRoot' | 'rootYaw' | 'leftHandPose' | 'rightHandPose'>;
+
+const NUMERIC_POSE_KEYS: readonly NumericPoseJoint[] = [
+  'hipsYOffset', 'hipsX', 'hipsRotY', 'hipsRotZ',
+  'spineRotX', 'spineRotY', 'spineRotZ',
+  'chestRotX', 'chestRotY', 'chestRotZ',
+  'headRotX', 'headRotY', 'headRotZ',
+  'leftShoulderZ', 'rightShoulderZ',
+  'leftArmX', 'leftArmY', 'leftArmZ', 'leftForearmX', 'leftForearmY',
+  'rightArmX', 'rightArmY', 'rightArmZ', 'rightForearmX', 'rightForearmY',
+  'leftLegX', 'leftLegZ', 'leftKneeX', 'rightLegX', 'rightLegZ', 'rightKneeX',
+  'leftWristZ', 'rightWristZ', 'leftAnkleX', 'rightAnkleX',
+];
+
+function resetPose(target: PoseTargets): PoseTargets {
+  target.hipsYOffset = 0;
+  target.hipsX = 0;
+  target.hipsRotY = 0;
+  target.hipsRotZ = 0;
+  target.spineRotX = 0;
+  target.spineRotY = 0;
+  target.spineRotZ = 0;
+  target.chestRotX = undefined;
+  target.chestRotY = undefined;
+  target.chestRotZ = undefined;
+  target.headRotX = 0;
+  target.headRotY = 0;
+  target.headRotZ = 0;
+  target.leftShoulderZ = undefined;
+  target.rightShoulderZ = undefined;
+  target.leftArmX = 0;
+  target.leftArmY = undefined;
+  target.leftArmZ = 0.22;
+  target.leftForearmX = -0.2;
+  target.leftForearmY = undefined;
+  target.rightArmX = 0;
+  target.rightArmY = undefined;
+  target.rightArmZ = -0.22;
+  target.rightForearmX = -0.2;
+  target.rightForearmY = undefined;
+  target.leftLegX = 0;
+  target.leftLegZ = 0.035;
+  target.leftKneeX = 0;
+  target.rightLegX = 0;
+  target.rightLegZ = -0.035;
+  target.rightKneeX = 0;
+  target.leftWristZ = undefined;
+  target.rightWristZ = undefined;
+  target.leftAnkleX = undefined;
+  target.rightAnkleX = undefined;
+  target.leftHandPose = undefined;
+  target.rightHandPose = undefined;
+  target.rootYaw = undefined;
+  target.spinRoot = false;
+  return target;
 }
 
-function choreographyPose(frame: ChoreographyFrame, context: PoseContext, fallback: PoseTargets) {
-  function poseFor(step: ChoreographyStepFrame | null) {
-    if (!step?.action) return fallback;
+function assignPosePartial(target: PoseTargets, partial: PosePartial): PoseTargets {
+  return Object.assign(target, partial);
+}
+
+function choreographyPose(
+  frame: ChoreographyFrame,
+  context: PoseContext,
+  fallback: PoseTargets,
+  ctx: AnimatorContext,
+): { pose: PoseTargets; emotion?: EmotionType } {
+  function poseFor(step: ChoreographyStepFrame | null, buf: PoseTargets): { pose: PoseTargets; emotion?: EmotionType } {
+    if (step?.clip?.poseKeyframes?.length) {
+      const normTime = step.clip.duration > 0 ? step.time / step.clip.duration : 0;
+      const evaluated = evaluatePoseKeyframes(step.clip.poseKeyframes, normTime);
+      return { pose: assignPosePartial(resetPose(buf), evaluated.pose), emotion: evaluated.emotion };
+    }
+    if (!step?.action) return { pose: fallback };
     const phase = step.beat * Math.PI * 2;
-    return mergePose(basePose(), ACTION_POSES[step.action]({ ...context, p: phase, half: phase / 2 }));
+    const stepCtx = ctx.actionContextBuf;
+    stepCtx.p = phase;
+    stepCtx.half = phase * 0.5;
+    stepCtx.bass = context.bass;
+    stepCtx.mid = context.mid;
+    stepCtx.high = context.high;
+    stepCtx.energy = context.energy;
+    stepCtx.lookX = context.lookX;
+    stepCtx.lookY = context.lookY;
+    return { pose: assignPosePartial(resetPose(buf), ACTION_POSES[step.action](stepCtx)) };
   }
-  const from = poseFor(frame.from);
-  if (!frame.blend) return from;
-  const to = poseFor(frame.to);
-  const result = { ...from };
-  type Joint = Exclude<keyof PoseTargets, 'spinRoot' | 'rootYaw' | 'leftHandPose' | 'rightHandPose'>;
-  for (const target of new Set([...Object.keys(from), ...Object.keys(to)])) {
-    if (target === 'spinRoot' || target === 'rootYaw' || target === 'leftHandPose' || target === 'rightHandPose') continue;
-    const joint = target as Joint;
-    result[joint] = THREE.MathUtils.lerp(from[joint] ?? 0, to[joint] ?? 0, frame.blend);
+  const fromData = poseFor(frame.from, ctx.choreoFromBuf);
+  if (!frame.blend) return fromData;
+  const toData = poseFor(frame.to, ctx.choreoToBuf);
+  const from = fromData.pose;
+  const to = toData.pose;
+  const result = ctx.choreoOutBuf;
+  for (let i = 0; i < NUMERIC_POSE_KEYS.length; i++) {
+    const joint = NUMERIC_POSE_KEYS[i];
+    const a = from[joint];
+    const b = to[joint];
+    if (a === undefined && b === undefined) {
+      result[joint] = undefined as never;
+    } else {
+      result[joint] = THREE.MathUtils.lerp(a ?? 0, b ?? 0, frame.blend);
+    }
   }
   result.leftHandPose = frame.blend < 0.5 ? from.leftHandPose : to.leftHandPose;
   result.rightHandPose = frame.blend < 0.5 ? from.rightHandPose : to.rightHandPose;
@@ -266,9 +361,12 @@ function choreographyPose(frame: ChoreographyFrame, context: PoseContext, fallba
     const start = from.rootYaw ?? 0;
     const end = to.rootYaw ?? 0;
     result.rootYaw = start + Math.atan2(Math.sin(end - start), Math.cos(end - start)) * frame.blend;
+  } else {
+    result.rootYaw = undefined;
   }
   result.spinRoot = frame.blend < 0.5 ? from.spinRoot : to.spinRoot;
-  return result;
+  const emotion = frame.blend < 0.5 ? (fromData.emotion ?? toData.emotion) : (toData.emotion ?? fromData.emotion);
+  return { pose: result, emotion };
 }
 
 function damp(current: number, target: number, lambda: number, dt: number): number {
@@ -402,71 +500,86 @@ export function updateAvatarAnimation(
   ctx.lookX = damp(ctx.lookX, THREE.MathUtils.clamp(Number.isFinite(pointerNdcX) ? pointerNdcX : 0, -1, 1), 6, safeDt);
   ctx.lookY = damp(ctx.lookY, THREE.MathUtils.clamp(Number.isFinite(pointerNdcY) ? pointerNdcY : 0, -1, 1), 6, safeDt);
 
-  const poseContext: PoseContext = {
-    p: ctx.phase,
-    half: ctx.phase * 0.5,
-    bass: safeBass,
-    mid: safeMid,
-    high: safeHigh,
-    energy: playing ? 0.35 + safeBass * 0.7 + safeHigh * 0.3 : 0.1,
-    lookX: ctx.lookX,
-    lookY: ctx.lookY,
-  };
+  const poseContext = ctx.poseContextBuf;
+  poseContext.p = ctx.phase;
+  poseContext.half = ctx.phase * 0.5;
+  poseContext.bass = safeBass;
+  poseContext.mid = safeMid;
+  poseContext.high = safeHigh;
+  poseContext.energy = playing ? 0.35 + safeBass * 0.7 + safeHigh * 0.3 : 0.1;
+  poseContext.lookX = ctx.lookX;
+  poseContext.lookY = ctx.lookY;
 
-  let pose: PoseTargets;
+  let pose = resetPose(ctx.poseBuf);
   if (isDragging) {
-    pose = mergePose(basePose(), ACTION_POSES.drag_dangle(poseContext));
+    assignPosePartial(pose, ACTION_POSES.drag_dangle(poseContext));
   } else if (dance.activeAction !== 'none' && ACTION_POSES[dance.activeAction]) {
-    const actionContext = STREET_ACTION_IDS.includes(dance.activeAction) ? { ...poseContext, p: ctx.actionBeat * tau } : poseContext;
-    pose = mergePose(basePose(), ACTION_POSES[dance.activeAction](actionContext));
+    let actionContext = poseContext;
+    if (STREET_ACTION_IDS.includes(dance.activeAction)) {
+      actionContext = ctx.actionContextBuf;
+      actionContext.p = ctx.actionBeat * tau;
+      actionContext.half = poseContext.half;
+      actionContext.bass = poseContext.bass;
+      actionContext.mid = poseContext.mid;
+      actionContext.high = poseContext.high;
+      actionContext.energy = poseContext.energy;
+      actionContext.lookX = poseContext.lookX;
+      actionContext.lookY = poseContext.lookY;
+    }
+    assignPosePartial(pose, ACTION_POSES[dance.activeAction](actionContext));
   } else if (walkDirection !== null) {
     ctx.walkPhase = (ctx.walkPhase + dt * 1.25 * tau) % tau;
     const step = Math.sin(ctx.walkPhase);
     const lift = Math.cos(ctx.walkPhase);
-    pose = {
-      ...basePose(),
-      hipsYOffset: -0.022 + Math.abs(step) * 0.024,
-      spineRotX: 0.07,
-      hipsRotY: step * 0.11,
-      spineRotY: -step * 0.12,
-      leftLegX: step * 0.3,
-      rightLegX: -step * 0.3,
-      leftKneeX: Math.max(0, lift) * 0.44,
-      rightKneeX: Math.max(0, -lift) * 0.44,
-      leftArmX: -step * 0.24,
-      rightArmX: step * 0.24,
-      rootYaw: walkDirection,
-    };
+    pose.hipsYOffset = -0.022 + Math.abs(step) * 0.024;
+    pose.spineRotX = 0.07;
+    pose.hipsRotY = step * 0.11;
+    pose.spineRotY = -step * 0.12;
+    pose.leftLegX = step * 0.3;
+    pose.rightLegX = -step * 0.3;
+    pose.leftKneeX = Math.max(0, lift) * 0.44;
+    pose.rightKneeX = Math.max(0, -lift) * 0.44;
+    pose.leftArmX = -step * 0.24;
+    pose.rightArmX = step * 0.24;
+    pose.rootYaw = walkDirection;
   } else {
     ctx.walkPhase = 0;
-    pose = mergePose(basePose(), ROUTINE_POSES[dance.routine](poseContext));
+    assignPosePartial(pose, ROUTINE_POSES[dance.routine](poseContext));
     // Layer subtle organic idle micro-behaviors when peacefully idling
     const idleMicro = stepIdleDirector(
       ctx.idleDirector,
       safeDt,
       dance.routine === 'idle_breathe' && !playing && !choreography,
     );
-    if (idleMicro) pose = mergePose(pose, idleMicro);
+    if (idleMicro) assignPosePartial(pose, idleMicro);
   }
   if (isDragging || dance.activeAction !== 'none' || walkDirection !== null || playing || choreography) {
     stepIdleDirector(ctx.idleDirector, safeDt, false);
   }
-  if (choreography && !isDragging) pose = choreographyPose(choreography, poseContext, pose);
+  let choreographyEmotion: EmotionType | undefined;
+  if (choreography && !isDragging) {
+    const choreoResult = choreographyPose(choreography, poseContext, pose, ctx);
+    pose = choreoResult.pose;
+    choreographyEmotion = choreoResult.emotion;
+  }
 
   const speed = playing ? 14 : 9;
   const hipsTargetY = rig.baseHipsY + pose.hipsYOffset;
 
   const fromClip = !isDragging ? choreography?.from?.clip : undefined;
   const toClip = !isDragging ? choreography?.to?.clip : undefined;
+  const fromTrackClip = fromClip && fromClip.channels.size > 0 ? fromClip : undefined;
+  const toTrackClip = toClip && toClip.channels.size > 0 ? toClip : undefined;
   const nativeUrl = fromClip && fromClip.nativeTarget === rig.id ? fromClip.nativeUrl : undefined;
   const nativeClip = nativeUrl ? getCachedNativeMotion(nativeUrl) : undefined;
   const canUseNative = Boolean(
     nativeClip && rig.nativeMotionRig && (!choreography?.to || choreography.blend < 0.5),
   );
 
-  const activeClip = !isDragging && Boolean(fromClip || toClip);
-  const fullClipActive = !isDragging && Boolean(fromClip && (!choreography?.to || toClip));
+  const activeClip = !isDragging && Boolean(fromTrackClip || toTrackClip);
+  const fullClipActive = !isDragging && Boolean(fromTrackClip && (!choreography?.to || toTrackClip));
   let nativeDriven = false;
+  let authoredClip: typeof nativeClip;
 
   if (!isDragging && rig.embeddedMotion?.isPlaying()) {
     rig.motionRig?.apply(null, 0);
@@ -480,6 +593,7 @@ export function updateAvatarAnimation(
     rig.embeddedMotion?.stop();
     rig.motionRig?.apply(null, 0);
     nativeDriven = rig.nativeMotionRig.apply(nativeClip, choreography.from.time, safeDt);
+    if (nativeDriven) authoredClip = nativeClip;
     rig.root.position.x = damp(rig.root.position.x, 0, 18, safeDt);
     rig.root.position.y = damp(rig.root.position.y, 0, 18, safeDt);
     rig.root.position.z = damp(rig.root.position.z, 0, 18, safeDt);
@@ -516,14 +630,14 @@ export function updateAvatarAnimation(
         rig.rightLowerArm.rotation.x = damp(rig.rightLowerArm.rotation.x, pose.rightForearmX, speed, safeDt);
 
         rig.leftUpperLeg.rotation.x = damp(rig.leftUpperLeg.rotation.x, pose.leftLegX, speed, safeDt);
-        rig.leftUpperLeg.rotation.z = damp(rig.leftUpperLeg.rotation.z, pose.leftLegZ, speed, safeDt);
+        rig.leftUpperLeg.rotation.z = damp(rig.leftUpperLeg.rotation.z, -pose.leftLegZ, speed, safeDt);
         rig.leftLowerLeg.rotation.x = damp(rig.leftLowerLeg.rotation.x, pose.leftKneeX, speed, safeDt);
         rig.rightUpperLeg.rotation.x = damp(rig.rightUpperLeg.rotation.x, pose.rightLegX, speed, safeDt);
-        rig.rightUpperLeg.rotation.z = damp(rig.rightUpperLeg.rotation.z, pose.rightLegZ, speed, safeDt);
+        rig.rightUpperLeg.rotation.z = damp(rig.rightUpperLeg.rotation.z, -pose.rightLegZ, speed, safeDt);
         rig.rightLowerLeg.rotation.x = damp(rig.rightLowerLeg.rotation.x, pose.rightKneeX, speed, safeDt);
       }
     }
-    rig.motionRig?.apply(isDragging ? null : choreography, safeDt);
+    rig.motionRig?.apply(activeClip ? choreography : null, safeDt, fullClipActive);
   }
   ctx.wasNativeMotion = nativeDriven;
 
@@ -539,6 +653,12 @@ export function updateAvatarAnimation(
   if (rig.footIk) {
     const grounded = !isDragging && !activeClip && !nativeDriven && !pose.spinRoot && pose.hipsYOffset < 0.045;
     rig.footIk.apply(grounded, safeDt);
+  }
+
+  // Corrective joints use the final limb pose, including retargeted clips and foot IK.
+  if (!nativeDriven || authoredClip) {
+    rig.syncLegClothing?.(authoredClip?.rotTracks);
+    rig.applyJointCorrectives?.(authoredClip);
   }
 
   // The combo steers the root through a turn over three beats.
@@ -598,9 +718,10 @@ export function updateAvatarAnimation(
   }
 
   const viseme = sampleSpeechViseme();
-  applyFace(rig, dance.activeEmotion, ctx.isBlinking, audio.bass, ctx.lookX, ctx.lookY, viseme, safeDt);
+  const effectiveEmotion = choreographyEmotion ?? dance.activeEmotion;
+  applyFace(rig, effectiveEmotion, ctx.isBlinking, audio.bass, ctx.lookX, ctx.lookY, viseme, safeDt);
   if (!nativeDriven) {
-    rig.applyFacePose?.(dance.activeEmotion, ctx.isBlinking, ctx.lookX, ctx.lookY, safeDt, viseme);
+    rig.applyFacePose?.(effectiveEmotion, ctx.isBlinking, ctx.lookX, ctx.lookY, safeDt, viseme);
   }
 
   if (rig.vrm) {

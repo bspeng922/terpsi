@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { Disc3, Headphones, Mic, Pause, Play, Radio, SkipForward, Sparkles, Upload, Volume2 } from 'lucide-react';
 import { STUDIO_TRACKS } from '../audio/musicEngine';
 import type { SystemAudioStatus } from '../desktop';
@@ -98,17 +98,14 @@ export function MusicTab({
   return (
     <div className="flex flex-col gap-4">
       {/* Top: Audio source selector */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e4e7ef]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--glass-divider)]">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-xs font-semibold text-[#556075]">{t('Audio Source')}</span>
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#eef0f5] border border-[#e0e4ec]" role="group" aria-label={t('Audio Source')}>
+          <span className="text-xs font-semibold text-[var(--glass-muted)]">{t('Audio Source')}</span>
+          <div className="settings-segmented" role="group" aria-label={t('Audio Source')}>
             <button
               type="button"
               aria-pressed={synthSelected}
               onClick={onUseSynth}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                synthSelected ? 'bg-[#c98826] text-white' : 'text-[#556075] hover:text-[#1b202b]'
-              }`}
             >
               <Disc3 size={13} aria-hidden="true" /> {t('Built-in Tracks')}
             </button>
@@ -117,9 +114,6 @@ export function MusicTab({
               aria-pressed={systemSelected}
               disabled={!supportsSystemAudio}
               onClick={onToggleSystem}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default ${
-                systemSelected ? 'bg-[#c98826] text-white' : 'text-[#556075] hover:text-[#1b202b]'
-              }`}
             >
               <Headphones size={13} aria-hidden="true" /> {t('System Audio')}
             </button>
@@ -127,29 +121,26 @@ export function MusicTab({
               type="button"
               aria-pressed={micSelected}
               onClick={onToggleMic}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                micSelected ? 'bg-[#c98826] text-white' : 'text-[#556075] hover:text-[#1b202b]'
-              }`}
             >
               <Mic size={13} aria-hidden="true" /> {t('Microphone')}
             </button>
           </div>
         </div>
-        <p className="text-xs text-[#5d677c] flex items-center gap-1.5" role="status">
+        <p className="text-xs text-[var(--glass-muted)] flex items-center gap-1.5" role="status">
           {liveAudio && <Radio size={12} className={audioFrame.isPlaying ? 'text-[#1e874c]' : ''} aria-hidden="true" />}
           {statusText}
         </p>
       </div>
 
       {/* Middle: Playback & Spectrum Card */}
-      <div className="rounded-xl border border-[#e2e5ed] bg-[#f8f9fb] p-3.5 flex flex-col gap-3">
+      <div className="settings-well p-3.5 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#1b202b] truncate flex items-center gap-1.5">
-              <Disc3 className="w-4 h-4 text-[#c98826] shrink-0" aria-hidden="true" />
+            <p className="text-sm font-semibold text-[var(--glass-text)] truncate flex items-center gap-1.5">
+              <Disc3 className="w-4 h-4 text-[var(--glass-accent)] shrink-0" aria-hidden="true" />
               <span className="truncate">{systemSelected ? t('System Audio') : micSelected ? t('Live Microphone') : currentTrack.title}</span>
             </p>
-            <p className="text-xs mt-0.5 font-mono-tabular text-[#5f697d]">
+            <p className="text-xs mt-0.5 font-mono-tabular text-[var(--glass-muted)]">
               {localizeDanceStage(danceState.stage, getStageDisplayLabel(danceState.stage))} · {t(ROUTINE_LABEL_KEYS[danceState.routine] ?? getRoutineDisplayLabel(danceState.routine))} ·{' '}
               {danceState.timeScale.toFixed(2)}x
             </p>
@@ -177,7 +168,7 @@ export function MusicTab({
               title={liveAudio ? t('Local Audio') : undefined}
               className="desktop-secondary desktop-compact-btn"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#c98826]" aria-hidden="true" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--glass-accent)]" aria-hidden="true" />
               {t('AI Review')}
             </button>
           </div>
@@ -190,14 +181,14 @@ export function MusicTab({
             { label: t('High'), val: audioFrame.high },
           ].map((band) => (
             <div key={band.label}>
-              <div className="flex justify-between text-[11px] font-mono-tabular text-[#5f697d]">
+              <div className="flex justify-between text-[11px] font-mono-tabular text-[var(--glass-muted)]">
                 <span>{band.label}</span>
                 <span>{Math.round(band.val * 100)}</span>
               </div>
-              <div className="mt-1 h-1.5 rounded-full overflow-hidden bg-[#e3e7f0]">
+              <div className="mt-1 h-1.5 rounded-full overflow-hidden bg-[var(--glass-divider)]">
                 <div
-                  className="h-full bg-[#d08f2a] transition-[width] duration-75"
-                  style={{ width: `${Math.max(4, Math.round(band.val * 100))}%` }}
+                  className="h-full [background:var(--glass-primary)] motion-safe:transition-transform duration-75 origin-left"
+                  style={{ transform: `scaleX(${Math.max(0.04, band.val)})` }}
                 />
               </div>
             </div>
@@ -205,8 +196,8 @@ export function MusicTab({
         </div>
 
         <label className="flex items-center gap-2.5 pt-0.5">
-          <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#5f697d]" aria-hidden="true" />
-          <span className="text-xs text-[#5f697d] shrink-0">{t('Volume')}</span>
+          <Volume2 className="w-3.5 h-3.5 shrink-0 text-[var(--glass-muted)]" aria-hidden="true" />
+          <span className="text-xs text-[var(--glass-muted)] shrink-0">{t('Volume')}</span>
           <input
             type="range"
             min={0}
@@ -215,16 +206,17 @@ export function MusicTab({
             value={volume}
             disabled={liveAudio}
             onChange={(e) => onVolumeChange(Number(e.target.value))}
+            style={{ '--range-progress': `${volume * 100}%` } as CSSProperties}
             className="terpsi-range w-full"
           />
-          <span className="text-xs font-mono-tabular text-[#5f697d] w-9 text-right">{Math.round(volume * 100)}%</span>
+          <span className="text-xs font-mono-tabular text-[var(--glass-muted)] w-9 text-right">{Math.round(volume * 100)}%</span>
         </label>
       </div>
 
       {/* Bottom: Track Library */}
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[#556075]">{t('Built-in Groove Tracks · Click to Dance')}</span>
+          <span className="text-xs font-semibold text-[var(--glass-muted)]">{t('Built-in Groove Tracks · Click to Dance')}</span>
           <div>
             <input
               ref={fileInputRef}
@@ -257,17 +249,15 @@ export function MusicTab({
                 type="button"
                 onClick={() => onSelectTrack(track.id)}
                 aria-pressed={isActive}
-                className={`text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
-                  isActive
-                    ? 'border-[#c98826] bg-[#fdf4e3] text-[#1b202b]'
-                    : 'border-[#e0e4ec] bg-[#f8f9fb] hover:bg-[#eff2f7] text-[#1b202b]'
-                }`}
+                className="settings-choice min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold truncate">{track.title}</span>
-                  <span className="text-[11px] font-mono-tabular shrink-0 text-[#667085]">{track.bpm}</span>
-                </div>
-                <p className="text-[11px] mt-0.5 truncate text-[#667085]">{track.genre}</p>
+                <span className="min-w-0 w-full">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold truncate">{track.title}</span>
+                    <span className="text-[11px] font-mono-tabular shrink-0 text-[var(--glass-muted)]">{track.bpm}</span>
+                  </span>
+                  <span className="block text-[11px] mt-0.5 truncate text-[var(--glass-muted)]">{track.genre}</span>
+                </span>
               </button>
             );
           })}

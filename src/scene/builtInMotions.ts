@@ -37,7 +37,7 @@ export interface BuiltInMotionClip {
 export const BUILTIN_MOTION_CLIPS: readonly BuiltInMotionClip[] = [
   {
     id: 'builtin-nanally-skill',
-    name: '娜娜莉·异能连击',
+    name: '异能连击',
     shortLabel: '异能连击',
     description: '完整 7.7 秒战斗连招：蓄力下蹲、360° 凌空回旋突击与帅气收招定格（娜娜莉原生全骨骼）',
     duration: nanallyExtraAttack.duration,
@@ -49,7 +49,7 @@ export const BUILTIN_MOTION_CLIPS: readonly BuiltInMotionClip[] = [
   },
   {
     id: 'builtin-nanally-spin',
-    name: '娜娜莉·回旋突击',
+    name: '回旋突击',
     shortLabel: '回旋突击',
     description: '3.6 秒高燃凌空回旋精华段，适合快速展示或编入 8 拍舞蹈编排（娜娜莉原生全骨骼）',
     duration: nanallySpinStrike.duration,
@@ -61,7 +61,7 @@ export const BUILTIN_MOTION_CLIPS: readonly BuiltInMotionClip[] = [
   },
   {
     id: 'builtin-lacrimosa-show',
-    name: 'Lacrimosa·优雅亮相',
+    name: '优雅亮相',
     shortLabel: '优雅亮相',
     description: '13.2 秒原厂待机亮相表演，转身仪态舒展、可无缝循环（Lacrimosa 原生全骨骼）',
     duration: lacrimosaStandShow.duration,
@@ -73,7 +73,7 @@ export const BUILTIN_MOTION_CLIPS: readonly BuiltInMotionClip[] = [
   },
   {
     id: 'builtin-shibahu-show',
-    name: 'Shibahu·轻快独舞',
+    name: '轻快独舞',
     shortLabel: '轻快独舞',
     description: '10.6 秒元气节奏摆动与转身定格，轻松适配各类曲风（Shibahu 原生全骨骼）',
     duration: shibahuDanceShow.duration,

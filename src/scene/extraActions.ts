@@ -299,8 +299,8 @@ export const EXTRA_PRESET_ACTIONS: readonly PresetActionMeta[] = [
         rightArmY: 0.25,
         rightArmZ: -0.18,
         rightForearmX: -1.25 - tap * 0.08,
-        leftLegZ: -0.04,
-        rightLegZ: 0.04,
+        leftLegZ: 0.03,
+        rightLegZ: -0.03,
         leftHandPose: 'point',
         rightHandPose: 'point',
       };

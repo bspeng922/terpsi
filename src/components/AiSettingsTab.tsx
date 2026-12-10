@@ -317,7 +317,7 @@ export function AiSettingsTab({
     <div className="settings-stack">
       <div className="settings-statusbar" role="status" aria-live="polite">
         <div className="min-w-0">
-          <span className="text-[#1b202b] font-medium">
+          <span className="text-[var(--glass-text)] font-medium">
             {chatProvider
               ? t('Default Chat: {provider} · {model}', { provider: chatProvider.name, model: chatRoute?.model ?? '' })
               : t('No default Chat model configured yet; desktop chat is unavailable.')}
@@ -366,11 +366,12 @@ export function AiSettingsTab({
                     <button
                       type="button"
                       onClick={() => setExpandedProviders((prev) => ({ ...prev, [provider.id]: !isExpanded }))}
+                      aria-expanded={isExpanded}
                       className="provider-accordion-toggle"
                     >
                       <ChevronDown
                         size={14}
-                        className={`transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
+                        className={`provider-accordion-chevron${isExpanded ? ' rotate-180' : ''}`}
                         aria-hidden="true"
                       />
                       <span className="provider-title">{provider.name || t('Provider {n}', { n: index + 1 })}</span>
@@ -393,7 +394,7 @@ export function AiSettingsTab({
                         onClick={() => void handleFetchModels(provider.id)}
                         className="desktop-secondary desktop-compact-btn"
                       >
-                        <RefreshCw size={12} className={isFetching ? 'animate-spin' : ''} aria-hidden="true" />
+                        <RefreshCw size={12} className={isFetching ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />
                         {isFetching ? t('Fetching…') : t('Fetch Models')}
                       </button>
                       <button
@@ -511,7 +512,7 @@ export function AiSettingsTab({
                           {keyWillClear && (
                             <button
                               type="button"
-                              className="text-xs font-medium text-[#b47414] hover:underline cursor-pointer"
+                              className="text-xs font-medium text-[var(--glass-accent-deep)] hover:underline cursor-pointer"
                               onClick={() => updateProvider(provider.id, { apiKey: undefined })}
                             >
                               {t('Undo Clear')}
@@ -719,7 +720,7 @@ export function AiSettingsTab({
               )}
             </form>
 
-            <hr className="border-[#e2e5ed]" />
+            <hr className="border-[var(--glass-divider)]" />
 
             <form onSubmit={generateSpeech} className="settings-stack">
               <div className="settings-field">

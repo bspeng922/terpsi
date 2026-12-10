@@ -197,7 +197,7 @@ export const RUNTIME_ZH_CN_MESSAGES: Record<string, string> = {
   'Requires a Speech-to-Text model in Brain & Voice.': '需在「大脑与声线」配置语音识别模型。',
   'Requires a Realtime Voice model and the Live Voice skill awakened.': '需配置实时语音模型并觉醒「实时语音」。',
   'Please select a Speech-to-Text model in Brain & Voice.': '请在「大脑与声线」中指定语音识别模型。',
-  'Please configure a Realtime Voice model and awaken Live Voice in Skill Tree.': '请配置实时语音模型并在技能库中觉醒「实时语音」。',
+  'Please configure a Realtime Voice model and awaken Live Voice in Skill Tree.': '请配置实时语音模型并在「能力天赋」中觉醒「实时语音」。',
   'Listening locally for "{word}"—say it anytime to wake me.': '正在本机监听「{word}」，随时喊我即可唤醒。',
   'Wake microphone is standing by.': '唤醒麦克风暂歇。',
 
@@ -227,7 +227,7 @@ export const RUNTIME_ZH_CN_MESSAGES: Record<string, string> = {
   'Skill package exceeds 64 KB.': '技能包超过 64 KB。',
   'Could not read this skill package.': '唔，这份技能包没能读懂。',
   'Unable to read skill package.': '无法读取技能包。',
-  'Skill library is full. Please remove an external skill first.': '技能库已满，请先移除一项外来技能。',
+  'Skill library is full. Please remove an external skill first.': '外来技能已达上限，请先移除一项外来技能。',
   'Syncing tools for "{name}"...': '正在为「{name}」同步工具……',
   'Connection failed': '连接失败',
   'Server did not expose any usable MCP tools.': '服务未提供可用的 MCP 工具。',

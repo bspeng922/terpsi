@@ -132,8 +132,9 @@ export function mountStageRuntime({
   try {
     renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
-      powerPreference: 'low-power',
+      powerPreference: 'default',
       alpha: true,
+      stencil: false,
     });
   } catch {
     onWebglFallback(true);
@@ -394,7 +395,7 @@ export function mountStageRuntime({
     const nextDesktopRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
     if (w !== bufferWidth || h !== bufferHeight || nextDesktopRatio !== desktopRatio) concertResolution.reset();
     desktopRatio = nextDesktopRatio;
-    const pixelBudget = isSoftwareGl ? 960 * 540 : 2560 * 1440;
+    const pixelBudget = isSoftwareGl ? 960 * 540 : 1920 * 1080;
     const ratio = concertActive ? Math.min(desktopRatio, Math.sqrt(pixelBudget / (w * h))) * concertResolution.scale : desktopRatio;
     if (w !== bufferWidth || h !== bufferHeight || ratio !== bufferRatio) {
       renderer.setDrawingBufferSize(w, h, ratio);
@@ -408,6 +409,7 @@ export function mountStageRuntime({
     if (concertActive) concert?.resize(h * ratio, camera);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    interaction.refreshRect();
   };
   const onResize = () => {
     resize();
@@ -428,6 +430,9 @@ export function mountStageRuntime({
   let previewDance: ReturnType<typeof playChoreography> | null = null;
   let liveDance: ReturnType<typeof playChoreography> | null = null;
   let concertChoice: CompiledChoreography | null = null;
+  const mutedAudioFrame: AudioAnalysisFrame = {
+    isPlaying: false, bass: 0, mid: 0, high: 0, rms: 0, bpm: 60, isBeat: false, beatPhase: 0, energyLevel: 'low', bins: [],
+  };
 
   function canRender() {
     return !disposed && !contextLost && !document.hidden && !propsRef.current.ecoMode;
@@ -520,6 +525,7 @@ export function mountStageRuntime({
           releaseEnvironmentIfUnused();
         }
         concert?.setVisible(concertActive);
+        keyLight.intensity = concertActive ? 2.15 : 1.85;
         scene.background = concertActive ? concertBackground : null;
         resize();
         interaction.updateCursor();
@@ -548,9 +554,16 @@ export function mountStageRuntime({
       }
       const { musicEngine: activeEngine, listeningToVoice } = propsRef.current;
       const audioFrame = activeEngine.sampleFrame(dt);
-      const performanceFrame = listeningToVoice && !concertActive
-        ? { ...audioFrame, isPlaying: false, bass: 0, mid: 0, high: 0, rms: 0, isBeat: false }
-        : audioFrame.isPlaying ? audioFrame : silentBeat?.(dt) ?? audioFrame;
+      let performanceFrame: AudioAnalysisFrame;
+      if (listeningToVoice && !concertActive) {
+        mutedAudioFrame.bpm = audioFrame.bpm;
+        mutedAudioFrame.beatPhase = audioFrame.beatPhase;
+        mutedAudioFrame.energyLevel = audioFrame.energyLevel;
+        mutedAudioFrame.bins = audioFrame.bins;
+        performanceFrame = mutedAudioFrame;
+      } else {
+        performanceFrame = audioFrame.isPlaying ? audioFrame : silentBeat?.(dt) ?? audioFrame;
+      }
       if (concertActive && !audioFrame.isPlaying && performanceFrame.isBeat) activeEngine.playConcertBeat();
       const dragMoved = interaction.isDragging();
       const pointerNdc = interaction.getPointerNdc();

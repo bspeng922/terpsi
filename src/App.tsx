@@ -137,9 +137,12 @@ export default function App() {
   const hasStt = Boolean(aiSettings?.defaults.transcribe);
   const voiceBlocked = ecoMode || concertMode || opening || exiting || suspended;
   const micOwner = useSyncExternalStore(subscribeMicrophone, getMicrophoneOwner);
+  const realtimeToolRef = useRef<(name: string, args: Record<string, unknown>) => Promise<string> | string>(() => '');
+  const performCustomMotionRef = useRef<(req: { motionId?: string; description?: string }) => Promise<string> | string>(() => '');
   const voice = useRealtimeSkill({
-    bridge, petName, persona, personaDescription,
+    bridge, petName, persona, personaDescription, customMotions: danceLibrary.customMotions,
     available: companionSkills.realtime && hasRealtimeModel && !voiceBlocked,
+    onToolCall: (name, args) => realtimeToolRef.current(name, args),
   });
   const inVoiceCall = voice.phase !== 'idle';
   const quietForRoutine = quietCompanion || voiceBlocked || inVoiceCall || micOwner === 'voice';
@@ -202,7 +205,7 @@ export default function App() {
 
   useEffect(() => () => window.clearTimeout(focusTimerRef.current), []);
 
-  const { panelDocument, panelVisible, closePanel } = useControlPanelPortal({ bridge, petName, setActiveSection });
+  const { panelDocument, panelVisible, openPanel, closePanel } = useControlPanelPortal({ bridge, petName, setActiveSection });
 
   const updateReminders = useCallback(
     (updater: (current: ReminderItem[]) => ReminderItem[]) => update((current) => ({ reminders: updater(current.reminders) })),
@@ -280,27 +283,22 @@ export default function App() {
     onNotice: showNoticeBubble,
   });
 
-  const executeMcpTool = useCallback((toolName: string, args: Record<string, unknown>): string => {
-    return executeBuiltinTool(toolName, args, {
-      now: Date.now(),
-      reminders,
-      addReminder: (item) => updateReminders((current) => [item, ...current]),
-      removeReminder: (id) => updateReminders((current) => current.filter((reminder) => reminder.id !== id)),
-      updateCompanionSettings,
-      music: {
-        mode: musicEngine.getMode(),
-        pause: pauseMusic,
-        play: () => { setEcoMode(false); playMusic(); },
-        selectTrack,
-        getTrack: () => musicEngine.getTrack(),
-      },
-      switchAvatar: handleSelectAvatar,
-      triggerAction: (action, emotion, seconds) => {
-        setEcoMode(false);
-        stageRef.current?.triggerAction(action, emotion, seconds);
-      },
-    });
-  }, [reminders, updateReminders, updateCompanionSettings, musicEngine, pauseMusic, playMusic, selectTrack, handleSelectAvatar]);
+  const executeMcpTool = useCallback((toolName: string, args: Record<string, unknown>): Promise<string> | string => executeBuiltinTool(toolName, args, {
+    now: Date.now(),
+    reminders,
+    addReminder: (item) => updateReminders((current) => [item, ...current]),
+    removeReminder: (id) => updateReminders((current) => current.filter((reminder) => reminder.id !== id)),
+    updateCompanionSettings,
+    music: {
+      mode: musicEngine.getMode(), pause: pauseMusic,
+      play: () => { setEcoMode(false); playMusic(); },
+      selectTrack, getTrack: () => musicEngine.getTrack(),
+    },
+    switchAvatar: handleSelectAvatar,
+    triggerAction: (action, emotion, seconds) => { setEcoMode(false); stageRef.current?.triggerAction(action, emotion, seconds); },
+    performCustomMotion: (req) => performCustomMotionRef.current(req),
+  }), [reminders, updateReminders, updateCompanionSettings, musicEngine, pauseMusic, playMusic, selectTrack, handleSelectAvatar]);
+  realtimeToolRef.current = executeMcpTool;
 
   const {
     messages,
@@ -336,6 +334,7 @@ export default function App() {
     companionSettings: {
       petName, persona, petScale, quietCompanion, roamEnabled: preferences.roamEnabled, autoSpeakReplies, showVisualizer,
     },
+    customMotions: danceLibrary.customMotions,
     onWake: wake,
     onTriggerStage: triggerStage,
     onExecuteBuiltinTool: executeMcpTool,
@@ -379,13 +378,12 @@ export default function App() {
     },
   });
 
-  const { previewingDance, setPreviewingDance, previewDance, playDance, stopPreviewDance } = useDancePreview({
-    stageRef,
-    danceLibrary,
-    motionBones,
-    canPreview: !opening && !exiting && !suspended && !inVoiceCall && speech.phase === 'idle',
-    onWake: wake,
+  const { previewingDance, setPreviewingDance, previewDance, playDance, stopPreviewDance, performCustomMotion } = useDancePreview({
+    bridge, stageRef, danceLibrary, motionBones, audioIsPlaying: audioFrame.isPlaying,
+    stageBlocked: opening || exiting || suspended,
+    canPreview: !opening && !exiting && !suspended && !inVoiceCall && speech.phase === 'idle', onWake: wake,
   });
+  performCustomMotionRef.current = performCustomMotion;
 
   const canPresentDrop = useRef<() => boolean>(() => false);
   const canChangeClickBubble = useCallback(
@@ -568,7 +566,7 @@ export default function App() {
       onPageTurn={extendBubbleTimer}
       onExpandText={(fullText) => {
         setExpandedReply(fullText);
-        bridge.showPanel();
+        openPanel();
       }}
       onDismiss={dismissBubble}
       onApproveTool={(tool) => finishTool(tool, true)}
@@ -657,7 +655,7 @@ export default function App() {
 
       {panelDocument && createPortal(
         <ErrorBoundary label="Partner Handbook">
-          <Suspense fallback={<main className="desktop-panel" role="status">Opening Partner Handbook…</main>}>
+          <Suspense fallback={<main className="settings-section m-5" role="status">Opening Partner Handbook…</main>}>
           <ControlPanelShell
           petName={petName}
           ecoMode={ecoMode}

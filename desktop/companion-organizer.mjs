@@ -250,12 +250,15 @@ export function createCompanionOrganizer({ database, memory, skills, chatter, an
       if (!isEnabled(state)) return;
       const text = boundedText(message, 400);
       if (!text || SECRET_PATTERN.test(text)) return;
+      const cleanedReply = typeof exchange?.reply === 'string'
+        ? exchange.reply.replace(/[\[【]\s*(?:emotion|action)\s*[:：]\s*[a-z0-9_-]+\s*[\]】]/gi, '').trim()
+        : exchange?.reply;
       const chatterMessage = chatter?.enabled() && chatterSample(message);
       if (!state.enabled && !chatterMessage) return;
       transaction(database, () => {
         append.run(state.enabled ? text : '', state.enabled ? skill?.id ?? null : null,
           state.enabled ? skill?.hash ?? null : null, now(),
-          chatterMessage ? chatterSample(exchange?.reply, 300) : null,
+          chatterMessage ? chatterSample(cleanedReply, 300) : null,
           chatterMessage ? exchange?.persona ?? null : null, chatterMessage || null);
         trim();
       });

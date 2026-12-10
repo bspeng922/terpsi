@@ -11,6 +11,7 @@ import { createCompanionOrganizer } from './companion-organizer.mjs';
 import { createChatterStore } from './chatter-store.mjs';
 import { createFileSkill, safeMoveFile } from './file-skill.mjs';
 import { createMcpTrustRegistry } from './mcp-trust.mjs';
+import { BUILTIN_MOTION_IDS, PRESET_ACTION_IDS } from './motion-format.mjs';
 import { createMotionStore } from './motion-store.mjs';
 
 export function registerCompanionFeatures({ userDir, ai, canChat, handle, listen, send, owner, moveFile }) {
@@ -187,6 +188,14 @@ export function registerCompanionFeatures({ userDir, ai, canChat, handle, listen
   handle('motion:delete', motions.deleteClip);
   handle('motion:save-sequence', motions.saveSequence);
   handle('motion:delete-sequence', motions.deleteSequence);
+  handle('motion:generate-ai', (input) => ai.generateMotion(input));
+  handle('motion:compose-ai', (input) => {
+    const clipIds = new Set(motions.list().clips.map(({ id }) => id));
+    return ai.generateChoreography(
+      input,
+      (id) => PRESET_ACTION_IDS.includes(id) || BUILTIN_MOTION_IDS.includes(id) || clipIds.has(id),
+    );
+  });
   organizer.start();
 
   return {

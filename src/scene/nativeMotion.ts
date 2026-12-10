@@ -226,8 +226,16 @@ export function createNativeMotionRig(
       }
 
       if (activeClipRef !== clip) {
+        const hasBindings = [...clip.rotTracks.keys(), ...clip.posTracks.keys()].some((name) => byName.has(name));
+        if (!hasBindings) return false;
         activeClipRef = clip;
         elapsedInClip = 0;
+        touched.clear();
+        // The exporter omits constant bind channels. Clear residual spring, face, and clip poses on entry.
+        for (const [name, entry] of byName) {
+          if (!clip.rotTracks.has(name)) entry.bone.quaternion.copy(entry.restQuat);
+          if (!clip.posTracks.has(name)) entry.bone.position.copy(entry.restPos);
+        }
       } else {
         elapsedInClip += safeDt;
       }

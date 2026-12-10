@@ -23,7 +23,7 @@ import { BASE_STAGE_HEIGHT, BUBBLE_BAND, clampPetScale, fitPetScale } from './pe
 import { protectKey, readJson, saveJson, unprotectKey } from './storage-io.mjs';
 import { createSystemAudioCapture } from './system-audio.mjs';
 import { registerWakeService } from './wake-service.mjs';
-import { computeEdgeState, contains, defaultPosition, EDGE_OVERHANG, fitPosition, getDisplayWorkArea, layoutMetrics } from './window-geometry.mjs';
+import { computeEdgeState, contains, defaultPosition, EDGE_OVERHANG, fitPosition, getDisplayWorkArea, layoutMetrics, nextCursorPoll } from './window-geometry.mjs';
 import { applyPetWindowLayer, createTopmostKeepAlive } from './window-layer.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -44,7 +44,7 @@ const state = {
   rendererUrl: '', desktopFile: '', desktop: {}, settings: EMPTY_SETTINGS,
   awake: true, interactive: false, ready: false, entrancePlayed: false,
   quitting: false, suspended: false, pendingShowPanel: false,
-  exitTimer: undefined, drag: null, previousPoint: null, mouseTimer: undefined,
+  exitTimer: undefined, drag: null, previousPoint: null, idleCursor: null, mouseTimer: undefined,
   positionTimer: undefined, previousEdgeState: null, shortcutRegistered: false,
   systemAudio: null, systemAudioEnabled: false, concertWindow: null, alwaysOnTop: true,
   roamEnabled: false, roamNextAt: null, roaming: null,
@@ -346,9 +346,10 @@ function cursorTick() {
   const bounds = state.pet.getContentBounds();
   const panelBlocking = Boolean(state.panel && !state.panel.isDestroyed() && state.panel.isVisible() && !state.panel.isMinimized() && contains(state.panel.getBounds(), cursor));
   const point = { x: cursor.x - bounds.x, y: cursor.y - bounds.y, overPanel: panelBlocking };
-  const nearby = point.x >= -50 && point.y >= -50 && point.x <= bounds.width + 50 && point.y <= bounds.height + 50;
-  state.mouseTimer = setTimeout(cursorTick, nearby || state.drag || state.roaming ? 30 : 100);
-  if (!nearby) {
+  const poll = nextCursorPoll(point, bounds, cursor, state.idleCursor, Boolean(state.drag || state.roaming));
+  state.idleCursor = poll.idleCursor;
+  state.mouseTimer = setTimeout(cursorTick, poll.delay);
+  if (!poll.nearby) {
     if (!state.previousPoint) return;
     state.previousPoint = null;
     send('desktop:cursor', null);
@@ -544,7 +545,7 @@ async function start() {
       action: 'allow',
       overrideBrowserWindowOptions: {
         width: 960, height: 700, minWidth: 740, minHeight: 520, show: false,
-        autoHideMenuBar: true, backgroundColor: '#f4f5f7', icon, title: desktopMenuLabels(state.locale, state).handbook,
+        autoHideMenuBar: true, backgroundColor: '#e7dfd4', icon, title: desktopMenuLabels(state.locale, state).handbook,
         webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: isDev },
       },
     };

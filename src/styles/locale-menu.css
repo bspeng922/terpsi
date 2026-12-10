@@ -1,4 +1,4 @@
-/* Header Locale Switcher Dropdown (Warm-Paper Light Theme) */
+/* Header language menu. */
 
 .desktop-panel-header-actions {
   display: flex;
@@ -15,29 +15,27 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 9px;
-  border: 1px solid #d5dbe6;
-  background: #ffffff;
-  color: #1f2532;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass-control);
+  color: var(--glass-text);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(24, 29, 39, 0.04);
+  box-shadow: var(--glass-control-shadow);
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .locale-menu-trigger:hover {
-  border-color: #b8c2d4;
-  background: #fafbfd;
+  border-color: var(--glass-hover-line);
+  background: var(--glass-control-hover);
 }
 
-.locale-menu.is-open .locale-menu-trigger,
-.locale-menu-trigger:focus-visible {
-  outline: none;
-  border-color: var(--panel-accent);
-  box-shadow: 0 0 0 3px rgba(201, 136, 38, 0.16);
+.locale-menu.is-open .locale-menu-trigger {
+  border-color: var(--glass-selected-line);
+  background: var(--glass-selected);
 }
 
 .locale-menu-globe {
@@ -50,8 +48,8 @@
 }
 
 .locale-menu-chevron {
-  color: #6b7488;
-  transition: transform 150ms ease;
+  color: var(--glass-muted);
+  transition: color 140ms ease;
   flex-shrink: 0;
 }
 
@@ -68,11 +66,17 @@
   min-width: 162px;
   margin: 0;
   padding: 5px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-line-strong);
+  background: var(--glass-popup);
+  box-shadow: var(--glass-float-shadow);
+  transform-origin: top right;
+}
+
+.locale-menu-popover ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
-  border-radius: 12px;
-  border: 1px solid #dce1ec;
-  background: #ffffff;
-  box-shadow: 0 14px 32px rgba(20, 24, 33, 0.12), 0 2px 6px rgba(20, 24, 33, 0.06);
 }
 
 .locale-menu-option {
@@ -83,9 +87,9 @@
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
-  color: #242b3a;
+  color: var(--glass-text);
   font-size: 12.5px;
   font-weight: 500;
   text-align: left;
@@ -94,12 +98,12 @@
 }
 
 .locale-menu-option:hover {
-  background: #f3f5f9;
+  background: var(--glass-control-hover);
 }
 
 .locale-menu-option.is-active {
   background: var(--panel-accent-soft);
-  color: #7c4b08;
+  color: var(--glass-accent-deep);
   font-weight: 600;
 }
 
@@ -113,7 +117,7 @@
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: #7b8499;
+  color: var(--glass-muted);
 }
 
 .locale-menu-option.is-active .locale-menu-code {

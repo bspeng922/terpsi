@@ -10,6 +10,7 @@
 import type { ActionType, EmotionType } from '../types/terpsi';
 import { EXTRA_PRESET_ACTIONS } from './extraActions';
 import type { HandPoseId } from './handPoses';
+import { TRIPO_PRESET_ACTIONS } from './tripoActions';
 
 export interface PoseTargets {
   hipsYOffset: number;
@@ -313,7 +314,7 @@ export const PRESET_ACTIONS: readonly PresetActionMeta[] = [
       const right = Math.max(0, -step);
       return { hipsX: step * -0.10, hipsYOffset: -0.045 + Math.abs(step) * 0.066,
         hipsRotY: step * 0.29, spineRotY: -step * 0.55, leftLegX: -left * 0.63, rightLegX: -right * 0.63,
-        leftLegZ: -left * 0.23 + 0.08, rightLegZ: right * 0.23 - 0.08,
+        leftLegZ: 0.04 + (1 - left) * 0.14, rightLegZ: -0.04 - (1 - right) * 0.14,
         leftKneeX: 0.1 + right * 0.38, rightKneeX: 0.1 + left * 0.38,
         leftArmX: -0.65 + step * 0.34, rightArmX: -0.65 - step * 0.34,
         leftArmZ: 0.72 + step * 0.55, rightArmZ: -0.72 + step * 0.55,
@@ -540,6 +541,7 @@ export const PRESET_ACTIONS: readonly PresetActionMeta[] = [
     pose: ({ p }) => ({ spineRotX: 0.16, leftArmX: -0.75, leftArmZ: 0.2 + Math.sin(p * 3) * 0.25, leftForearmX: -0.75, rightArmX: -0.75, rightArmZ: -0.2 - Math.cos(p * 3) * 0.25, rightForearmX: -0.75 }),
   },
   ...EXTRA_PRESET_ACTIONS,
+  ...TRIPO_PRESET_ACTIONS,
 ];
 
 export const ACTION_POSES = Object.fromEntries(

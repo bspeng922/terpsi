@@ -62,18 +62,30 @@ export function createStageInteraction({
   const clicks = createPetClickSequence();
   let clickTimer = 0;
   let cursor: DesktopCursor = null;
-  let pointerNdcX = 0;
-  let pointerNdcY = 0;
+  const pointerNdc = { x: 0, y: 0 };
+  let cachedRect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   let lastCursorUpdate = -Infinity;
   const intersections: THREE.Intersection[] = [];
   let interactive: boolean | null = false;
+
+  const refreshRect = () => {
+    const rect = domEl.getBoundingClientRect();
+    cachedRect.left = rect.left;
+    cachedRect.top = rect.top;
+    cachedRect.right = rect.right;
+    cachedRect.bottom = rect.bottom;
+    cachedRect.width = rect.width;
+    cachedRect.height = rect.height;
+    return cachedRect;
+  };
+  const getRect = () => (cachedRect.width > 0 && cachedRect.height > 0 ? cachedRect : refreshRect());
 
   const resetClicks = () => {
     window.clearTimeout(clickTimer);
     clicks.reset();
   };
 
-  const hitAt = (clientX: number, clientY: number, rect = domEl.getBoundingClientRect()) => {
+  const hitAt = (clientX: number, clientY: number, rect = getRect()) => {
     const rig = getCurrentRig();
     if (!rig || isContextLost() || rect.width <= 0 || rect.height <= 0
       || clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) return undefined;
@@ -95,14 +107,14 @@ export function createStageInteraction({
     let hit: PetRegion | undefined;
     let overControl = false;
     if (cursor && !cursor.overPanel && !props.ecoMode) {
-      const rect = domEl.getBoundingClientRect();
-      pointerNdcX = rect.width > 0 ? THREE.MathUtils.clamp((cursor.x - rect.left) / rect.width * 2 - 1, -1, 1) : 0;
-      pointerNdcY = rect.height > 0 ? THREE.MathUtils.clamp(1 - (cursor.y - rect.top) / rect.height * 2, -1, 1) : 0;
+      const rect = getRect();
+      pointerNdc.x = rect.width > 0 ? THREE.MathUtils.clamp((cursor.x - rect.left) / rect.width * 2 - 1, -1, 1) : 0;
+      pointerNdc.y = rect.height > 0 ? THREE.MathUtils.clamp(1 - (cursor.y - rect.top) / rect.height * 2, -1, 1) : 0;
       overControl = Boolean(document.elementFromPoint(cursor.x, cursor.y)?.closest('[data-pet-interactive]'));
       if (!overControl) hit = hitAt(cursor.x, cursor.y, rect);
     } else {
-      pointerNdcX = 0;
-      pointerNdcY = 0;
+      pointerNdc.x = 0;
+      pointerNdc.y = 0;
     }
     const next = Boolean(press || hit || overControl);
     if (next !== interactive) {
@@ -224,10 +236,10 @@ export function createStageInteraction({
 
   const unsubscribeCursor = bridge.onCursor((point) => {
     cursor = point;
-    const prevX = pointerNdcX;
-    const prevY = pointerNdcY;
+    const prevX = pointerNdc.x;
+    const prevY = pointerNdc.y;
     updateCursor();
-    if (prevX !== pointerNdcX || prevY !== pointerNdcY) invalidate();
+    if (prevX !== pointerNdc.x || prevY !== pointerNdc.y) invalidate();
   });
 
   domEl.addEventListener('pointerdown', onPointerDown);
@@ -240,18 +252,19 @@ export function createStageInteraction({
   window.addEventListener('blur', onWindowBlur);
 
   return {
-    getPointerNdc: () => ({ x: pointerNdcX, y: pointerNdcY }),
+    getPointerNdc: () => pointerNdc,
     isDragging: () => dragMoved,
     hasCursor: () => cursor !== null,
     getLastCursorUpdate: () => lastCursorUpdate,
     markHitboxesDirty: () => { hitboxesDirty = true; },
+    refreshRect,
     updateCursor,
     cancelPress,
     resetForConcert(active: boolean) {
       if (active) {
         cancelPress();
         cursor = null;
-        pointerNdcX = pointerNdcY = 0;
+        pointerNdc.x = pointerNdc.y = 0;
         domEl.style.cursor = '';
       } else {
         interactive = null;

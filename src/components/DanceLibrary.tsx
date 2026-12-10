@@ -1,15 +1,16 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Footprints, Upload } from 'lucide-react';
+import { Footprints, Play, Upload } from 'lucide-react';
 import { MAX_SEQUENCE_STEPS, MOTION_FILE_BYTES, MOTION_FILE_MIB } from '../../desktop/motion-format.mjs';
 import { BUILTIN_MOTION_CLIPS } from '../scene/builtInMotions';
 import { useI18n } from '../i18n';
 import { inspectMotionFile } from '../scene/motionImport';
 import { STREET_ACTION_IDS, STREET_SEQUENCE_ID } from '../scene/choreography';
-import { PRESET_ACTIONS } from '../scene/presetActions';
+import { ACTION_CATEGORIES, PRESET_ACTIONS } from '../scene/presetActions';
 import type { DanceSequence, MotionBone, MotionImport, MotionLibrary, SequenceDraft, SequenceStep } from '../types/motions';
+import { AiChoreographyBar, AiMotionGenerator, type MoveCatalogItem } from './AiMotionStudio';
 import { StyledSelect, type SelectOption } from './settings/StyledSelect';
 
-const BUILTIN_MOVES = PRESET_ACTIONS.filter(({ id }) => STREET_ACTION_IDS.includes(id));
+const QUICK_PREVIEW_MOVES = PRESET_ACTIONS.filter(({ id }) => STREET_ACTION_IDS.includes(id));
 const BONE_LABELS: Record<MotionBone, string> = {
   hips: 'Hips', spine: 'Spine', chest: 'Chest', upperChest: 'Upper Chest', neck: 'Neck', head: 'Head',
   leftShoulder: 'Left Shoulder', rightShoulder: 'Right Shoulder',
@@ -36,7 +37,7 @@ const newStep = (): SequenceStep => ({ motionId: STREET_ACTION_IDS[0], beats: 4,
 const newDraft = (): Draft => ({ name: '', bpm: 120, loop: true, steps: [newStep()] });
 
 export function DanceLibrary({ data, error, bones, concertId, onConcertChange, onPreview, onPlay, onStop }: DanceLibraryProps) {
-  const { t, localizeBuiltinMotion, localizeActionLabel } = useI18n();
+  const { t, localizeActionCategory, localizeBuiltinMotion, localizeActionLabel } = useI18n();
   const clipSelectId = useId();
   const concertSelectId = useId();
   const bridge = window.terpsi;
@@ -49,23 +50,45 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
   const [status, setStatus] = useState('');
   const [syncMusic, setSyncMusic] = useState(true);
 
+  const categoryLabels = useMemo(() => Object.fromEntries(
+    ACTION_CATEGORIES.map(({ id, label }) => [id, localizeActionCategory(id, label)]),
+  ), [localizeActionCategory]);
+
   const moveOptions = useMemo<SelectOption[]>(() => [
     ...BUILTIN_MOTION_CLIPS.map(({ id, name, description, duration }) => ({
       value: id,
       label: localizeBuiltinMotion(id, name, description).name,
       badge: `${duration.toFixed(1)}s`,
     })),
-    ...BUILTIN_MOVES.map(({ id, label }) => ({
-      value: id,
-      label: localizeActionLabel(id, label),
-      badge: t('Preset'),
-    })),
     ...(data?.clips.map(({ id, name, duration, format }) => ({
       value: id,
       label: name,
       badge: `${format.toUpperCase()} · ${duration.toFixed(1)}s`,
     })) ?? []),
-  ], [data?.clips, localizeActionLabel, localizeBuiltinMotion, t]);
+    ...PRESET_ACTIONS.map(({ id, label, category }) => ({
+      value: id,
+      label: localizeActionLabel(id, label),
+      badge: categoryLabels[category] ?? t('Preset'),
+    })),
+  ], [categoryLabels, data?.clips, localizeActionLabel, localizeBuiltinMotion, t]);
+
+  const aiCatalog = useMemo<MoveCatalogItem[]>(() => [
+    ...(data?.clips.map(({ id, name, format, description }) => ({
+      id,
+      label: description ? `${name}: ${description.slice(0, 48)}` : name,
+      tag: format === 'ai' ? 'custom-ai' : 'custom-clip',
+    })) ?? []),
+    ...BUILTIN_MOTION_CLIPS.map(({ id, name, description }) => ({
+      id,
+      label: localizeBuiltinMotion(id, name, description).name,
+      tag: 'builtin-showcase',
+    })),
+    ...PRESET_ACTIONS.map(({ id, label, category }) => ({
+      id,
+      label: localizeActionLabel(id, label),
+      tag: category,
+    })),
+  ], [data?.clips, localizeActionLabel, localizeBuiltinMotion]);
 
   const concertOptions = useMemo<SelectOption[]>(() => [
     { value: '', label: t('Freestyle to Music') },
@@ -198,6 +221,8 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
         </div>
       )}
 
+      <AiMotionGenerator busy={busy} onPreview={onPreview} onStop={onStop} onRun={perform} />
+
       <div className="skill-actions">
         <label className="settings-note"><input type="checkbox" checked={syncMusic} onChange={(event) => setSyncMusic(event.target.checked)} /> {t('Sync preview to music')}</label>
         <button type="button" className="desktop-secondary" onClick={onStop}>{t('Stop Preview')}</button>
@@ -207,13 +232,13 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
           const loc = localizeBuiltinMotion(clip.id, clip.name, clip.description);
           return (
             <button key={clip.id} type="button" className="desktop-primary" disabled={busy}
-              title={loc.description}
+              title={loc.name}
               onClick={() => void perform(() => onPlay(clip.id, syncMusic))}>
-              {loc.name} · {clip.duration.toFixed(1)}s
+              {loc.name}
             </button>
           );
         })}
-        {BUILTIN_MOVES.map(({ id, label }) => {
+        {QUICK_PREVIEW_MOVES.map(({ id, label }) => {
           const locLabel = localizeActionLabel(id, label);
           return (
             <button key={id} type="button" className="desktop-secondary" disabled={busy}
@@ -225,11 +250,16 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
         <div className="settings-row" key={clip.id}>
           <div className="settings-row-copy min-w-0">
             <strong className="settings-row-title break-words">{clip.name}</strong>
-            <span className="settings-note break-all">{clip.format.toUpperCase()} · {clip.duration.toFixed(1)}s · {clip.bones.filter((bone) => seen.has(bone)).length}/{clip.bones.length}</span>
+            <span className="settings-note break-all">
+              {clip.format === 'ai'
+                ? `AI · ${clip.duration.toFixed(1)}s · ${t('Universal')}`
+                : `${clip.format.toUpperCase()} · ${clip.duration.toFixed(1)}s · ${clip.bones.filter((bone) => seen.has(bone)).length}/${clip.bones.length}`}
+            </span>
+            {clip.description && <span className="settings-note break-words">{clip.description}</span>}
             <span className="settings-note break-all">{clip.id}</span>
           </div>
           <div className="settings-actions">
-            <button type="button" className="desktop-secondary" disabled={busy || !clip.bones.some((bone) => seen.has(bone))}
+            <button type="button" className="desktop-secondary" disabled={busy || (clip.format !== 'ai' && !clip.bones.some((bone) => seen.has(bone)))}
               onClick={() => void perform(() => onPlay(clip.id, syncMusic))}>{t('Preview')}</button>
             <button type="button" className="desktop-secondary" disabled={busy} onClick={() => void perform(() => bridge.deleteMotion(clip.id))}>{t('Remove')}</button>
           </div>
@@ -237,6 +267,14 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
       ))}
 
       <h3 className="settings-heading">{t('Beat Choreography')}</h3>
+      <AiChoreographyBar
+        busy={busy}
+        syncMusic={syncMusic}
+        catalog={aiCatalog}
+        onComposed={(composed) => setDraft(composed)}
+        onPreview={onPreview}
+        onRun={perform}
+      />
       <div className="settings-field">
         <label htmlFor={concertSelectId}>{t('Fullscreen Concert Routine')}</label>
         <StyledSelect
@@ -289,6 +327,8 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
                   id={`${concertSelectId}-step-${index}`}
                   value={step.motionId}
                   options={moveOptions}
+                  searchable
+                  searchPlaceholder={t('Search motions…')}
                   onChange={(value) => stepChange(index, { motionId: value })}
                 />
               </div>
@@ -305,6 +345,25 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
               </label>
             </div>
             <div className="settings-actions">
+              <button
+                type="button"
+                className="desktop-secondary"
+                disabled={busy}
+                onClick={() => {
+                  const bpm = Number.isFinite(draft.bpm) ? Math.min(240, Math.max(45, Math.round(draft.bpm))) : 120;
+                  const beats = Number.isFinite(step.beats) ? Math.min(32, Math.max(1, Math.round(step.beats))) : 4;
+                  const maxTrans = Math.min(4, beats / 2);
+                  const transition = Number.isFinite(step.transition) ? Math.min(maxTrans, Math.max(0, step.transition)) : 0.5;
+                  void perform(() => onPreview({
+                    name: draft.name || t('Step {n}', { n: index + 1 }),
+                    bpm,
+                    loop: false,
+                    steps: [{ motionId: step.motionId, beats, transition }],
+                  }, undefined, syncMusic));
+                }}
+              >
+                <Play size={13} aria-hidden="true" /> {t('Preview Step')}
+              </button>
               <button type="button" className="desktop-secondary" disabled={index === 0} onClick={() => reorder(index, -1)}>{t('Move Up')}</button>
               <button type="button" className="desktop-secondary" disabled={index === draft.steps.length - 1} onClick={() => reorder(index, 1)}>{t('Move Down')}</button>
               <button type="button" className="desktop-secondary" disabled={draft.steps.length === 1}

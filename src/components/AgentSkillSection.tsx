@@ -5,7 +5,7 @@ import { useCompanionResource } from '../hooks/useCompanionResource';
 import { useI18n } from '../i18n';
 
 const SKILL_CHANGES = ['skills'] as const;
-const excerptStyle = 'max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#dfe3ec] bg-[#f8f9fb] px-3 py-2 text-xs';
+const excerptStyle = 'max-h-64 overflow-auto whitespace-pre-wrap break-words settings-well px-3 py-2 text-xs';
 
 function SkillRequirements({ skill, availableTools }: { skill: AgentSkillManifest; availableTools: Set<string> }) {
   const { t } = useI18n();

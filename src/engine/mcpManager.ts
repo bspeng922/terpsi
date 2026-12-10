@@ -57,7 +57,12 @@ export const DEFAULT_MCP_SERVERS: McpServerConfig[] = [
       },
       {
         name: 'trigger_dance_move',
-        description: '让 Terpsi 立刻做出指定肢体动作（欢呼、转圈、挥手）',
+        description: '让 Terpsi 立刻做出指定预设动作（欢呼、转圈、挥手、比心等）',
+        requiresApproval: false,
+      },
+      {
+        name: 'perform_custom_motion',
+        description: '表演已保存的自定义/AI动作，或根据自然语言描述现场生成并做出自定义动作',
         requiresApproval: false,
       },
     ],

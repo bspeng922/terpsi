@@ -1,5 +1,5 @@
 /**
- * SpeechBubble — Light-frosted speech, paginated reading, tool-confirmation, and media bubble
+ * SpeechBubble — Liquid-glass speech, paginated reading, tool-confirmation, and media bubble
  * above/below the pet, featuring Galgame-style sentence pagination, one-click copy, and expand-to-panel.
  *
  * CALLING SPEC:
@@ -13,6 +13,7 @@ import type { GeneratedImage } from '../desktop';
 import { useI18n } from '../i18n';
 import type { PendingToolCall } from '../types/terpsi';
 import { paginateBubbleText } from '../utils/bubblePagination';
+import { GlassRefraction } from './GlassRefraction';
 
 interface SpeechBubbleProps {
   petName?: string;
@@ -129,6 +130,7 @@ export function SpeechBubble({
       className={`desktop-bubble-shell${stateClass}`}
     >
       <div className={`desktop-bubble-card${stateClass}`}>
+        <GlassRefraction />
         <div className="desktop-bubble-head">
           <div className={`desktop-bubble-tag${isError ? ' is-error' : isSpeaking && !isLoading ? ' is-speaking' : ''}`}>
             {isReminderAlert ? (
@@ -138,7 +140,7 @@ export function SpeechBubble({
               </>
             ) : isSpeaking && !isLoading ? (
               <>
-                <Volume2 className="w-3 h-3 shrink-0 animate-pulse" aria-hidden="true" />
+                <Volume2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{t('Speaking…')}</span>
               </>
             ) : (
@@ -192,7 +194,7 @@ export function SpeechBubble({
                 >
                   <ChevronLeft className="w-3 h-3" aria-hidden="true" />
                 </button>
-                <span className="font-mono-tabular text-[10.5px] text-[#6d768a]">
+                <span className="font-mono-tabular text-[10.5px] text-[var(--bubble-muted)]">
                   {safePage + 1}/{totalPages}
                 </span>
                 <button
@@ -237,12 +239,12 @@ export function SpeechBubble({
               <img
                 src={imageUrl}
                 alt={t('AI generated image')}
-                className="w-full max-h-24 object-cover rounded-xl border border-[#dfe3ec]"
+                className="w-full max-h-24 object-cover rounded-xl border border-[var(--glass-line)]"
               />
               <a
                 href={imageUrl}
                 download={`terpsi-${Date.now()}.${image.mime.split('/')[1]}`}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#b47414] hover:underline w-fit"
+                className="desktop-bubble-link inline-flex items-center gap-1 text-[11px] font-medium hover:underline w-fit"
               >
                 <Download className="w-3 h-3" aria-hidden="true" />
                 {t('Save image')}
@@ -251,17 +253,17 @@ export function SpeechBubble({
           )}
 
           {pendingTool && (
-            <div className="mt-2 pt-2 border-t border-[#e8dfc9]">
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-[#b47414]">
+            <div className="mt-2 pt-2 border-t border-[var(--glass-divider)]">
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--glass-accent-deep)]">
                 <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>{t('Confirm Action · {name}', { name: pendingTool.serverName })}</span>
               </div>
-              <p className="mt-0.5 whitespace-pre-wrap break-all text-[11px] leading-relaxed text-[#556075]">{pendingTool.summary}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-all text-[11px] leading-relaxed text-[var(--bubble-muted)]">{pendingTool.summary}</p>
               <div className="mt-2 flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onApproveTool?.(pendingTool)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#c98826] text-white hover:bg-[#b87b1f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="desktop-primary desktop-bubble-action"
                 >
                   <Check className="w-3 h-3" aria-hidden="true" />
                   {t('Allow')}
@@ -269,7 +271,7 @@ export function SpeechBubble({
                 <button
                   type="button"
                   onClick={() => onRejectTool?.(pendingTool)}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#cfd5e2] text-[#3a4254] hover:bg-[#f1f3f8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="desktop-secondary desktop-bubble-action"
                 >
                   {t('Deny')}
                 </button>

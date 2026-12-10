@@ -49,7 +49,7 @@ export function ExpandedTextCard({ petName, text, onClose }: ExpandedTextCardPro
           </button>
         </div>
       </div>
-      <div className="rounded-lg border border-[#e5e8ef] bg-[#f9fafc] px-4 py-3 text-[13px] leading-relaxed text-[#181d27] whitespace-pre-wrap break-words max-h-72 overflow-y-auto terpsi-scroll">
+      <div className="settings-well px-4 py-3 text-[13px] leading-relaxed text-[var(--glass-text)] whitespace-pre-wrap break-words max-h-72 overflow-y-auto terpsi-scroll">
         {text}
       </div>
     </section>

@@ -271,6 +271,7 @@ test('local HTTP contract for OpenAI, Anthropic, model discovery, image, speech,
   assert.equal(session.type, 'realtime');
   assert.equal(session.model, 'realtime-model');
   assert.ok(session.instructions.includes('星野'));
+  assert.deepEqual(session.tools.map((tool) => tool.name), ['trigger_dance_move', 'perform_custom_motion']);
 
   settings.defaults.chat = { providerId: 'openai', model: 'chat-model' };
   const reaction = await ai.react({

@@ -69,6 +69,8 @@ if (process.isMainFrame && location.href !== 'about:blank') {
     deleteMotion: (id) => invoke('motion:delete', id),
     saveDanceSequence: (value) => invoke('motion:save-sequence', value),
     deleteDanceSequence: (value) => invoke('motion:delete-sequence', value),
+    generateAiMotion: (value) => invoke('motion:generate-ai', value),
+    composeAiChoreography: (value) => invoke('motion:compose-ai', value),
     onCompanionChanged: (callback) => subscribe('companion:changed', callback),
     listCustomAvatars: () => invoke('avatar:list-custom'),
     saveCustomAvatar: (payload) => invoke('avatar:save-custom', payload),

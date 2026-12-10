@@ -9,6 +9,7 @@
  *   fitPosition(point, metrics, area) -> { x, y }
  *   computeEdgeState(bounds, layout, metrics, area) -> DesktopEdgeState
  *   contains(bounds, point) -> boolean
+ *   nextCursorPoll(point, bounds, cursor, idleCursor, active, now?) -> { nearby, delay, idleCursor }
  *   Side effects: None (pure geometric calculations).
  */
 import { BASE_STAGE_HEIGHT, BASE_STAGE_WIDTH, BUBBLE_BAND, CHAT_BAND } from './pet-layout.mjs';
@@ -90,4 +91,14 @@ export function computeEdgeState(bounds, layout, metrics, area) {
 export function contains(bounds, point) {
   return point.x >= bounds.x && point.x < bounds.x + bounds.width &&
     point.y >= bounds.y && point.y < bounds.y + bounds.height;
+}
+
+export function nextCursorPoll(point, bounds, cursor, idleCursor, active, now = performance.now()) {
+  const nearby = point.x >= -50 && point.y >= -50 && point.x <= bounds.width + 50 && point.y <= bounds.height + 50;
+  if (nearby || active) return { nearby, delay: 30, idleCursor: null };
+  const sameIdle = Boolean(idleCursor && idleCursor.x === cursor.x && idleCursor.y === cursor.y);
+  const nextIdle = sameIdle ? idleCursor : { x: cursor.x, y: cursor.y, since: now };
+  const dist = Math.hypot(Math.max(0, -point.x, point.x - bounds.width), Math.max(0, -point.y, point.y - bounds.height));
+  const delay = sameIdle && now - nextIdle.since > 1500 ? 350 : dist > 300 ? 220 : 100;
+  return { nearby, delay, idleCursor: nextIdle };
 }

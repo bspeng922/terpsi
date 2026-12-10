@@ -123,6 +123,16 @@ test('parseEmotionActionTags extracts valid tags and strips them from display te
   assert.equal(fallback.emotion, 'happy');
   assert.equal(fallback.action, 'none');
   assert.equal(fallback.cleanText, '你好呀');
+
+  const tagsOnly = parseEmotionActionTags('[emotion:happy][action:yoga_tree]');
+  assert.equal(tagsOnly.emotion, 'happy');
+  assert.equal(tagsOnly.action, 'yoga_tree');
+  assert.equal(tagsOnly.cleanText, '');
+
+  const spacedFullwidth = parseEmotionActionTags('【emotion：excited】[action: yoga_tree ] 收到！马上表演动作。');
+  assert.equal(spacedFullwidth.emotion, 'excited');
+  assert.equal(spacedFullwidth.action, 'yoga_tree');
+  assert.equal(spacedFullwidth.cleanText, '收到！马上表演动作。');
 });
 
 test('MCP config serialization, parsing, validation, and approval policy work accurately', () => {

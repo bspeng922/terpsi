@@ -191,7 +191,7 @@ test('legacy skill switches migrate and a saved external skill remains independe
   assert.deepEqual(loaded.companionSkills, { realtime: true, hourly: true, stretch: false });
   assert.equal(loaded.quietCompanion, true);
   assert.equal(loaded.mcpServers.find((s) => s.id === imported.id)?.skillVersion, '2.0.0');
-  assert.deepEqual(getActiveMcpTools(loaded.mcpServers).map((tool) => tool.name), ['switch_avatar', 'trigger_dance_move']);
+  assert.deepEqual(getActiveMcpTools(loaded.mcpServers).map((tool) => tool.name), ['switch_avatar', 'trigger_dance_move', 'perform_custom_motion']);
 });
 
 test('renaming refreshes a preset SOUL and keeps an authored SOUL intact', () => {

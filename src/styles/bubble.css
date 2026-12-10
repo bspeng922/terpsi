@@ -1,4 +1,4 @@
-/* Floating Desktop Speech Bubble & Inline Chat Pill (Warm-Paper Glass Aesthetic) */
+/* Liquid-glass speech and composer over the transparent pet stage. */
 
 .desktop-bubble {
   position: absolute;
@@ -17,28 +17,6 @@
   padding-top: 8px;
 }
 
-@keyframes bubblePopIn {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes bubblePopInBottom {
-  0% {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 @keyframes bubbleDotBounce {
   0%, 80%, 100% {
     opacity: 0.35;
@@ -51,14 +29,35 @@
 }
 
 .desktop-bubble-shell {
+  --bubble-surface: var(--glass-overlay);
+  --bubble-tail: var(--glass-overlay-edge);
+  --bubble-border: var(--glass-line-strong);
   position: relative;
   pointer-events: auto;
   width: 100%;
-  animation: bubblePopIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --glass-open-offset: 6px;
+  transform-origin: bottom center;
 }
 
 .desktop-bubble.is-bottom .desktop-bubble-shell {
-  animation-name: bubblePopInBottom;
+  --glass-open-offset: -6px;
+  transform-origin: top center;
+}
+
+.desktop-bubble-shell.is-reminder {
+  --bubble-surface: var(--glass-warm);
+  --bubble-tail: #faecd7;
+  --bubble-border: #d9b983;
+}
+
+.desktop-bubble-shell.is-error {
+  --bubble-surface: var(--glass-danger);
+  --bubble-tail: #fae5e9;
+  --bubble-border: #d4a2ad;
+}
+
+.desktop-bubble-shell.is-speaking {
+  --bubble-border: #85b8a9;
 }
 
 .desktop-bubble-card {
@@ -66,88 +65,39 @@
   width: 100%;
   max-height: 128px;
   overflow-y: auto;
-  scrollbar-width: none;
-  padding: 9px 12px 10px;
-  border-radius: 17px;
-  border: 1px solid rgba(201, 136, 38, 0.24);
-  background: linear-gradient(160deg, rgba(255, 254, 251, 0.97) 0%, rgba(252, 247, 238, 0.94) 100%);
-  backdrop-filter: blur(16px) saturate(1.15);
-  color: #1b202b;
-  box-shadow:
-    0 10px 26px -6px rgba(15, 23, 42, 0.18),
-    0 2px 6px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  scrollbar-color: var(--glass-control-edge) transparent;
+  padding: 9px 11px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--bubble-border);
+  background: var(--bubble-surface);
+  color: var(--glass-text);
+  color-scheme: light;
+  box-shadow: var(--glass-float-shadow);
 }
 
-.desktop-bubble-card:hover {
-  border-color: rgba(201, 136, 38, 0.38);
-  box-shadow:
-    0 12px 28px -6px rgba(15, 23, 42, 0.22),
-    0 3px 8px rgba(15, 23, 42, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
-}
-
-.desktop-bubble-card.is-reminder {
-  border-color: rgba(201, 136, 38, 0.5);
-  background: linear-gradient(160deg, rgba(255, 251, 240, 0.98) 0%, rgba(253, 243, 222, 0.95) 100%);
-}
-
-.desktop-bubble-card.is-error {
-  border-color: rgba(194, 58, 58, 0.34);
-  background: linear-gradient(160deg, rgba(255, 251, 251, 0.97) 0%, rgba(253, 242, 242, 0.94) 100%);
-}
-
-.desktop-bubble-card.is-speaking {
-  border-color: rgba(28, 125, 71, 0.36);
-}
-
-.desktop-bubble-card::-webkit-scrollbar {
-  display: none;
-}
-
-/* Speech pointer tail anchored cleanly outside the scrollable card */
+/* The tail sits beyond the scrollable part of the bubble. */
 .desktop-bubble.is-top .desktop-bubble-shell::after,
 .desktop-bubble.is-bottom .desktop-bubble-shell::after {
   content: "";
   position: absolute;
   left: 50%;
-  width: 11px;
-  height: 11px;
-  background: rgba(253, 248, 239, 0.96);
-  border-right: 1px solid rgba(201, 136, 38, 0.26);
-  border-bottom: 1px solid rgba(201, 136, 38, 0.26);
+  width: 10px;
+  height: 10px;
+  background: var(--bubble-tail);
+  border-right: 1px solid var(--bubble-border);
+  border-bottom: 1px solid var(--bubble-border);
+  border-bottom-right-radius: 3px;
   pointer-events: none;
 }
 
 .desktop-bubble.is-top .desktop-bubble-shell::after {
-  bottom: -5px;
-  border-bottom-right-radius: 3px;
+  bottom: -4px;
   transform: translateX(-50%) rotate(45deg);
-  box-shadow: 2px 2px 4px rgba(15, 23, 42, 0.06);
 }
 
 .desktop-bubble.is-bottom .desktop-bubble-shell::after {
-  top: -5px;
-  border-bottom-right-radius: 3px;
+  top: -4px;
   transform: translateX(-50%) rotate(225deg);
-}
-
-.desktop-bubble.is-top .desktop-bubble-shell.is-reminder::after,
-.desktop-bubble.is-bottom .desktop-bubble-shell.is-reminder::after {
-  background: rgba(253, 244, 224, 0.96);
-  border-color: rgba(201, 136, 38, 0.5);
-}
-
-.desktop-bubble.is-top .desktop-bubble-shell.is-error::after,
-.desktop-bubble.is-bottom .desktop-bubble-shell.is-error::after {
-  background: rgba(253, 243, 243, 0.96);
-  border-color: rgba(194, 58, 58, 0.34);
-}
-
-.desktop-bubble.is-top .desktop-bubble-shell.is-speaking::after,
-.desktop-bubble.is-bottom .desktop-bubble-shell.is-speaking::after {
-  border-color: rgba(28, 125, 71, 0.36);
 }
 
 .desktop-bubble-head {
@@ -166,24 +116,28 @@
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: #8f5c11;
+  color: var(--glass-accent-deep);
 }
 
 .desktop-bubble-tag-dot {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #d08f29;
-  box-shadow: 0 0 0 2.5px rgba(201, 136, 38, 0.18);
+  background: var(--glass-accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--glass-accent) 18%, transparent);
   flex-shrink: 0;
 }
 
+.desktop-bubble-shell.is-reminder .desktop-bubble-tag {
+  color: #805319;
+}
+
 .desktop-bubble-tag.is-speaking {
-  color: #1c7d47;
+  color: #166042;
 }
 
 .desktop-bubble-tag.is-error {
-  color: #b83232;
+  color: #9e273c;
 }
 
 .desktop-bubble-tag.is-error .desktop-bubble-tag-dot {
@@ -198,32 +152,29 @@
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  color: #8d96aa;
-  background: transparent;
+  color: var(--glass-muted);
+  background: var(--glass-control);
+  box-shadow: var(--glass-control-shadow);
   flex-shrink: 0;
   cursor: pointer;
-  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+  transition: color 140ms ease;
 }
 
 .desktop-bubble-close:hover {
-  background: rgba(27, 32, 43, 0.08);
-  color: #1b202b;
-}
-
-.desktop-bubble-close:active {
-  transform: scale(0.92);
+  background: var(--glass-control-hover);
+  color: var(--glass-text);
 }
 
 .desktop-bubble-body {
   font-size: 12.5px;
   line-height: 1.58;
-  color: #1c2230;
+  color: var(--glass-text);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .desktop-bubble-body.is-error {
-  color: #b83232;
+  color: #9e273c;
 }
 
 .desktop-bubble-thinking {
@@ -231,7 +182,7 @@
   align-items: center;
   gap: 7px;
   font-size: 12px;
-  color: #636d82;
+  color: var(--glass-muted);
 }
 
 .desktop-bubble-dots {
@@ -244,8 +195,7 @@
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: #c98826;
-  animation: bubbleDotBounce 1.15s infinite ease-in-out;
+  background: var(--glass-accent);
 }
 
 .desktop-bubble-dots span:nth-child(2) {
@@ -260,10 +210,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
   margin-top: 7px;
   padding-top: 6px;
-  border-top: 1px solid rgba(201, 136, 38, 0.14);
+  border-top: 1px solid var(--glass-divider);
 }
 
 .desktop-bubble-pager-nav,
@@ -280,15 +231,16 @@
   width: 21px;
   height: 21px;
   border-radius: 999px;
-  color: #4c5568;
-  background: rgba(27, 32, 43, 0.055);
+  color: var(--glass-muted);
+  background: var(--glass-control);
+  box-shadow: var(--glass-control-shadow);
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
 
 .desktop-bubble-pager-btn:hover:not(:disabled) {
-  background: rgba(201, 136, 38, 0.18);
-  color: #9c6210;
+  background: var(--glass-control-hover);
+  color: var(--glass-accent-deep);
 }
 
 .desktop-bubble-pager-btn:disabled {
@@ -305,8 +257,9 @@
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 600;
-  color: #5b6478;
-  background: rgba(27, 32, 43, 0.05);
+  color: var(--glass-muted);
+  background: var(--glass-control);
+  box-shadow: var(--glass-control-shadow);
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
@@ -314,11 +267,21 @@
 }
 
 .desktop-bubble-tool-btn:hover {
-  background: rgba(201, 136, 38, 0.18);
-  color: #9c6210;
+  background: var(--glass-control-hover);
+  color: var(--glass-accent-deep);
 }
 
-/* Inline Desktop Chat Pill */
+.desktop-bubble-link {
+  color: var(--glass-accent-deep);
+}
+
+.desktop-bubble-action {
+  height: 24px;
+  padding-inline: 10px;
+  font-size: 11px;
+}
+
+/* Chat composer inside its existing transparent window band. */
 .desktop-chat-anchor {
   position: absolute;
   z-index: 5;
@@ -326,6 +289,7 @@
 }
 
 .desktop-chat-pill {
+  position: relative;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -333,23 +297,20 @@
   height: 38px;
   padding: 0 6px 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(201, 136, 38, 0.24);
-  background: linear-gradient(180deg, rgba(255, 254, 250, 0.96) 0%, rgba(251, 247, 239, 0.94) 100%);
-  backdrop-filter: blur(16px) saturate(1.12);
-  box-shadow:
-    0 8px 20px -6px rgba(15, 23, 42, 0.18),
-    0 2px 5px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
-  animation: bubblePopIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid var(--glass-field-line);
+  background: var(--glass-overlay);
+  box-shadow: var(--glass-float-shadow);
+  color-scheme: light;
+  --glass-open-offset: 5px;
 }
 
-.desktop-chat-pill:focus-within {
-  background: rgba(255, 255, 255, 0.98);
-  border-color: #c98826;
-  box-shadow:
-    0 10px 24px -6px rgba(15, 23, 42, 0.2),
-    0 0 0 3px rgba(201, 136, 38, 0.16);
+.desktop-chat-pill:has(.desktop-chat-input:focus-visible) {
+  outline: 2px solid var(--glass-field-focus);
+  outline-offset: -3px;
+}
+
+.desktop-chat-pill .desktop-chat-input:focus-visible {
+  outline: none;
 }
 
 .desktop-chat-input {
@@ -357,13 +318,12 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  color: #1b202b;
-  font-size: 12.5px;
-  outline: none;
+  color: var(--glass-text);
+  font-size: 13px;
 }
 
 .desktop-chat-input::placeholder {
-  color: #7d869a;
+  color: var(--glass-muted);
 }
 
 .desktop-chat-btn,
@@ -371,43 +331,45 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+  transition: color 140ms ease;
 }
 
 .desktop-chat-btn {
-  background: rgba(27, 32, 43, 0.065);
-  color: #4b5568;
+  background: var(--glass-control);
+  color: var(--glass-muted);
+  box-shadow: var(--glass-control-shadow);
 }
 
 .desktop-chat-btn:hover:not(:disabled) {
-  background: rgba(27, 32, 43, 0.12);
-  color: #1b202b;
+  background: var(--glass-control-hover);
+  color: var(--glass-text);
 }
 
 .desktop-chat-btn.is-recording {
-  background: rgba(201, 59, 59, 0.15);
-  color: #c23a3a;
+  background: var(--glass-danger);
+  border-color: #d4a2ad;
+  color: #a52840;
+}
+
+.desktop-chat-btn.is-recording:hover:not(:disabled) {
+  background: #ffe4e9;
 }
 
 .desktop-chat-send {
-  background: linear-gradient(180deg, #d5952e 0%, #be7d1c 100%);
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(190, 125, 28, 0.3);
+  border-color: var(--glass-primary-line);
+  background: var(--glass-primary);
+  color: #fff;
+  box-shadow: var(--glass-primary-shadow);
 }
 
 .desktop-chat-send:hover:not(:disabled) {
-  background: linear-gradient(180deg, #c98826 0%, #ad7016 100%);
-  transform: translateY(-0.5px);
-}
-
-.desktop-chat-send:active:not(:disabled),
-.desktop-chat-btn:active:not(:disabled) {
-  transform: scale(0.94);
+  background: var(--glass-primary-hover);
 }
 
 .desktop-chat-send:disabled,
@@ -415,4 +377,24 @@
   opacity: 0.38;
   box-shadow: none;
   cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-bubble-shell,
+  .desktop-chat-pill {
+    animation: glass-open 190ms var(--glass-spring);
+  }
+
+  .desktop-bubble-dots span {
+    animation: bubbleDotBounce 1.15s 4 ease-in-out;
+  }
+
+  :is(.desktop-bubble-shell, .desktop-chat-pill) button {
+    transition: scale 180ms var(--glass-spring), color 140ms ease;
+  }
+
+  :is(.desktop-bubble-shell, .desktop-chat-pill) button:active:not(:disabled) {
+    scale: 0.92;
+    transition-duration: 85ms;
+  }
 }

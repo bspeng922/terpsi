@@ -148,8 +148,8 @@ export function PersonaSettingsSection({
             <label>{t('Active Persona')}</label>
             <div className="settings-pill-display" title={`${activePersonaText.label} · ${activePersonaText.tagline}`}>
               <span className="settings-swatch shrink-0" style={{ backgroundColor: activePreset.swatch }} aria-hidden="true" />
-              <span className="font-semibold text-[#1b202b] whitespace-nowrap shrink-0">{activePersonaText.label}</span>
-              <span className="text-[#606a7e] min-w-0 truncate">· {activePersonaText.tagline}</span>
+              <span className="font-semibold text-[var(--glass-text)] whitespace-nowrap shrink-0">{activePersonaText.label}</span>
+              <span className="text-[var(--glass-muted)] min-w-0 truncate">· {activePersonaText.tagline}</span>
             </div>
           </div>
         </div>

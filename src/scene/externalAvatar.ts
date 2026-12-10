@@ -17,6 +17,7 @@ import { createGlbFacePose } from './avatarFace';
 import { createEmbeddedAnimationController } from './embeddedMotion';
 import { createFootIkSolver } from './footIk';
 import { createHandPoseRig } from './handPoses';
+import { createGlbJointCorrectives } from './jointCorrectives';
 import { createMotionRig } from './motionRig';
 import { createNativeMotionRig } from './nativeMotion';
 import { createGlbSpringPhysics } from './springPhysics';
@@ -55,38 +56,46 @@ export interface RetargetBones {
   rightFoot?: THREE.Object3D;
   leftToes?: THREE.Object3D;
   rightToes?: THREE.Object3D;
+  leftLegSub?: THREE.Object3D;
+  rightLegSub?: THREE.Object3D;
 }
 
 export const BONE_ALIASES: Record<keyof RetargetBones, readonly string[]> = {
-  hips: ['hips', 'pelvis'],
-  spine: ['spine', 'spine1', 'torso', 'chest', 'spine2'],
-  chest: ['chest', 'spine1', 'spine2', 'upperchest'],
-  upperChest: ['upperchest', 'spine3', 'spine2', 'chest2'],
-  head: ['head'],
-  leftShoulder: ['leftshoulder', 'lshoulder', 'shoulderl', 'leftclavicle', 'lclavicle', 'claviclel', 'leftcollar'],
-  rightShoulder: ['rightshoulder', 'rshoulder', 'shoulderr', 'rightclavicle', 'rclavicle', 'clavicler', 'rightcollar'],
-  leftUpperArm: ['leftupperarm', 'lupperarm', 'leftarm', 'arml', 'upperarml'],
-  rightUpperArm: ['rightupperarm', 'rupperarm', 'rightarm', 'armr', 'upperarmr'],
-  leftLowerArm: ['leftlowerarm', 'lforearm', 'leftforearm', 'forearml', 'lowerarml', 'elbowl'],
-  rightLowerArm: ['rightlowerarm', 'rforearm', 'rightforearm', 'forearmr', 'lowerarmr', 'elbowr'],
-  leftUpperLeg: ['leftupperleg', 'lthigh', 'leftupleg', 'thighl', 'leftthigh', 'legl'],
-  rightUpperLeg: ['rightupperleg', 'rthigh', 'rightupleg', 'thighr', 'rightthigh', 'legr'],
-  leftLowerLeg: ['leftlowerleg', 'lcalf', 'leftleg', 'shinl', 'calfl', 'leftcalf', 'kneel'],
-  rightLowerLeg: ['rightlowerleg', 'rcalf', 'rightleg', 'shinr', 'calfr', 'rightcalf', 'kneer'],
-  neck: ['neck'],
-  leftHand: ['lefthand', 'lhand', 'handl', 'wristl'],
-  rightHand: ['righthand', 'rhand', 'handr', 'wristr'],
-  leftFoot: ['leftfoot', 'lfoot', 'footl', 'anklel'],
-  rightFoot: ['rightfoot', 'rfoot', 'footr', 'ankler'],
-  leftToes: ['lefttoes', 'lefttoebase', 'ltoes', 'toel', 'toesl', 'lefttoe', 'ltoe0', 'ltoe'],
-  rightToes: ['righttoes', 'righttoebase', 'rtoes', 'toer', 'toesr', 'righttoe', 'rtoe0', 'rtoe'],
+  hips: ['hips', 'pelvis', 'hip', 'lowerback', 'センター', 'グルーブ', '下半身', '腰'],
+  spine: ['spine', 'spine01', 'spine1', 'torso', 'abdomen', 'waist', 'chest', 'spine2', '上半身'],
+  chest: ['chest', 'spine02', 'spine1', 'spine2', 'thorax', 'upperback', 'upperchest', '上半身2'],
+  upperChest: ['upperchest', 'spine03', 'spine3', 'spine2', 'chest2', 'chest1', '上半身3'],
+  head: ['head', '頭'],
+  leftShoulder: ['leftshoulder', 'lshoulder', 'shoulderl', 'leftclavicle', 'lclavicle', 'claviclel', 'leftcollar', 'lcollar', 'collarl', '左肩'],
+  rightShoulder: ['rightshoulder', 'rshoulder', 'shoulderr', 'rightclavicle', 'rclavicle', 'clavicler', 'rightcollar', 'rcollar', 'collarr', '右肩'],
+  leftUpperArm: ['leftupperarm', 'lupperarm', 'leftarm', 'arml', 'upperarml', 'lshldr', 'shldrl', 'leftshldr', '左腕'],
+  rightUpperArm: ['rightupperarm', 'rupperarm', 'rightarm', 'armr', 'upperarmr', 'rshldr', 'shldrr', 'rightshldr', '右腕'],
+  leftLowerArm: ['leftlowerarm', 'lforearm', 'leftforearm', 'forearml', 'lowerarml', 'elbowl', '左ひじ', '左肘'],
+  rightLowerArm: ['rightlowerarm', 'rforearm', 'rightforearm', 'forearmr', 'lowerarmr', 'elbowr', '右ひじ', '右肘'],
+  leftUpperLeg: ['leftupperleg', 'lthigh', 'leftupleg', 'thighl', 'leftthigh', 'legl', 'lhipjoint', '左足', '左足d'],
+  rightUpperLeg: ['rightupperleg', 'rthigh', 'rightupleg', 'thighr', 'rightthigh', 'legr', 'rhipjoint', '右足', '右足d'],
+  leftLowerLeg: ['leftlowerleg', 'lcalf', 'leftleg', 'shinl', 'calfl', 'leftcalf', 'kneel', 'lshin', '左ひざ', '左膝'],
+  rightLowerLeg: ['rightlowerleg', 'rcalf', 'rightleg', 'shinr', 'calfr', 'rightcalf', 'kneer', 'rshin', '右ひざ', '右膝'],
+  neck: ['neck', 'neck01', 'neck1', '首'],
+  leftHand: ['lefthand', 'lhand', 'handl', 'wristl', '左手首', '左手'],
+  rightHand: ['righthand', 'rhand', 'handr', 'wristr', '右手首', '右手'],
+  leftFoot: ['leftfoot', 'lfoot', 'footl', 'anklel', '左足首'],
+  rightFoot: ['rightfoot', 'rfoot', 'footr', 'ankler', '右足首'],
+  leftToes: ['lefttoes', 'lefttoebase', 'ltoes', 'toel', 'toesl', 'lefttoe', 'ltoe0', 'ltoe', 'balll', 'lball', 'leftball', '左つま先'],
+  rightToes: ['righttoes', 'righttoebase', 'rtoes', 'toer', 'toesr', 'righttoe', 'rtoe0', 'rtoe', 'ballr', 'rball', 'rightball', '右つま先'],
+  leftLegSub: ['leftlegsub', 'llegsub', 'legsubl'],
+  rightLegSub: ['rightlegsub', 'rlegsub', 'legsubr'],
 };
 
+function normalizeFullWidthDigits(text: string): string {
+  return text.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+}
+
 export function boneNameParts(name: string): string[] {
-  return name.toLowerCase()
+  return normalizeFullWidthDigits(name).toLowerCase()
     .replace(/(?:[_.-]\d+)+$/, '')
     .replace(/^(?:bip\d+|mixamorig\d*)/, '')
-    .match(/[a-z0-9]+/g) ?? [];
+    .match(/[a-z0-9]+|[\u3040-\u30ff\u4e00-\u9fff]+[0-9]*/g) ?? [];
 }
 
 function isDescendantOf(node: THREE.Object3D, ancestor: THREE.Object3D): boolean {
@@ -99,23 +108,35 @@ function isDescendantOf(node: THREE.Object3D, ancestor: THREE.Object3D): boolean
 function indexBoneAliases(skeletons: ReadonlySet<THREE.Skeleton>) {
   const exact = new Map<string, THREE.Bone[]>();
   const suffix = new Map<string, THREE.Bone[]>();
+  const raw = new Map<string, THREE.Bone[]>();
   const seen = new Set<THREE.Bone>();
+  const pushKey = (map: Map<string, THREE.Bone[]>, key: string, bone: THREE.Bone) => {
+    const matches = map.get(key);
+    if (matches) matches.push(bone);
+    else map.set(key, [bone]);
+  };
   for (const skeleton of skeletons) {
     for (const bone of skeleton.bones) {
       if (!bone?.parent || seen.has(bone)) continue;
       seen.add(bone);
       // Use the authored name before GLTFLoader removes namespace separators and appends unique IDs.
-      const parts = boneNameParts(typeof bone.userData.name === 'string' ? bone.userData.name : bone.name);
+      const authored = typeof bone.userData.name === 'string' ? bone.userData.name : bone.name;
+      const parts = boneNameParts(authored);
       for (let i = parts.length - 1, key = ''; i >= 0; i--) {
         key = parts[i] + key;
-        const index = i === 0 ? exact : suffix;
-        const matches = index.get(key);
-        if (matches) matches.push(bone);
-        else index.set(key, [bone]);
+        pushKey(i === 0 ? exact : suffix, key, bone);
+      }
+      // Preserve numbered chain suffixes (e.g. UE4/UE5 spine_01/spine_02/spine_03, neck_01) as a fallback index
+      const rawParts = normalizeFullWidthDigits(authored).toLowerCase()
+        .replace(/^(?:bip\d+|mixamorig\d*)/, '')
+        .match(/[a-z0-9]+|[\u3040-\u30ff\u4e00-\u9fff]+[0-9]*/g) ?? [];
+      for (let i = rawParts.length - 1, key = ''; i >= 0; i--) {
+        key = rawParts[i] + key;
+        pushKey(raw, key, bone);
       }
     }
   }
-  return { exact, suffix };
+  return { exact, suffix, raw };
 }
 
 interface RetargetBinding {
@@ -124,6 +145,7 @@ interface RetargetBinding {
   rightBase: THREE.Quaternion;
 }
 
+const REST_ARM_CLEARANCE = 0.24;
 const _downAxis = new THREE.Vector3(0, -1, 0);
 const _pA = new THREE.Vector3();
 const _pB = new THREE.Vector3();
@@ -180,6 +202,36 @@ function applyBinding(
   binding.node.quaternion.slerp(_qTarget, alpha);
 }
 
+function relaxedUpperArm(upper: THREE.Object3D, lower: THREE.Object3D, spread: number): THREE.Quaternion | undefined {
+  if (!lower.parent) return undefined;
+  const down = computeLimbDownOffset(upper, lower);
+  const binding = makeBinding(upper, new THREE.Quaternion(), down);
+  if (!binding) return undefined;
+  const outward = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, spread));
+  return binding.leftInv.multiply(outward).multiply(binding.rightBase).normalize();
+}
+
+function createLegClothingFollower(bones: RetargetBones) {
+  const bindings = [
+    [bones.leftUpperLeg, bones.leftLegSub],
+    [bones.rightUpperLeg, bones.rightLegSub],
+  ].flatMap(([thigh, helper]) => {
+    if (!thigh?.parent || !helper || thigh.parent !== helper.parent) return [];
+    const name = typeof helper.userData.name === 'string' ? helper.userData.name : helper.name;
+    return [{ thigh, helper, name, thighRestInverse: thigh.quaternion.clone().invert(), helperRest: helper.quaternion.clone() }];
+  });
+  if (bindings.length === 0) return undefined;
+
+  return (authoredTracks?: ReadonlyMap<string, unknown>) => {
+    for (const binding of bindings) {
+      if (authoredTracks?.has(binding.name)) continue;
+      // The thigh and the pants helper share a parent, but can have different bind axes.
+      binding.helper.quaternion.copy(binding.thigh.quaternion)
+        .multiply(binding.thighRestInverse).multiply(binding.helperRest).normalize();
+    }
+  };
+}
+
 /**
  * Captures each bone's rest orientation in facing-+Z character root space and
  * returns a frame updater that retargets procedural PoseTargets cleanly onto
@@ -188,6 +240,7 @@ function applyBinding(
 export function createRigRetargeter(
   root: THREE.Group,
   bones: RetargetBones,
+  syncLegClothing = createLegClothingFollower(bones),
 ): (pose: PoseTargets, speed: number, dt: number) => void {
   root.updateMatrixWorld(true);
 
@@ -217,6 +270,10 @@ export function createRigRetargeter(
   const rightHandBind = bones.rightHand ? makeBinding(bones.rightHand, rightArmDown, rightArmDown) : null;
   const leftFootBind = bones.leftFoot ? makeBinding(bones.leftFoot, identity, identity) : null;
   const rightFootBind = bones.rightFoot ? makeBinding(bones.rightFoot, identity, identity) : null;
+  const leftLegSubBind = bones.leftLegSub && bones.leftLegSub.parent !== bones.leftUpperLeg.parent
+    ? makeBinding(bones.leftLegSub, identity, identity) : null;
+  const rightLegSubBind = bones.rightLegSub && bones.rightLegSub.parent !== bones.rightUpperLeg.parent
+    ? makeBinding(bones.rightLegSub, identity, identity) : null;
 
   return (pose: PoseTargets, speed: number, dt: number) => {
     const safeDt = Math.max(0, Math.min(dt, 0.1));
@@ -224,6 +281,19 @@ export function createRigRetargeter(
 
     root.position.y = THREE.MathUtils.damp(root.position.y, Math.max(-0.24, pose.hipsYOffset), speed, safeDt);
     root.position.x = THREE.MathUtils.damp(root.position.x, pose.hipsX * 0.65, speed, safeDt);
+
+    // Body-through-clothing clearance guards (zero allocations):
+    // 1) Keep hanging arms clear of puffy jackets/hoodies when resting at the sides
+    const leftSideWeight = THREE.MathUtils.clamp(1 - Math.max(0, -pose.leftArmX - 0.28) / 0.6, 0, 1);
+    const rightSideWeight = THREE.MathUtils.clamp(1 - Math.max(0, -pose.rightArmX - 0.28) / 0.6, 0, 1);
+    const leftArmZ = Math.max(pose.leftArmZ, REST_ARM_CLEARANCE * leftSideWeight);
+    const rightArmZ = Math.min(pose.rightArmZ, -REST_ARM_CLEARANCE * rightSideWeight);
+
+    // 2) Keep thighs separated from crossing inward and splay slightly when raised high to clear skirts/shorts
+    const leftLiftSpread = THREE.MathUtils.clamp((-pose.leftLegX - 0.38) * 0.13, 0, 0.12);
+    const rightLiftSpread = THREE.MathUtils.clamp((-pose.rightLegX - 0.38) * 0.13, 0, 0.12);
+    const leftLegZ = Math.max(pose.leftLegZ, 0.025 + leftLiftSpread);
+    const rightLegZ = Math.min(pose.rightLegZ, -0.025 - rightLiftSpread);
 
     applyBinding(hipsBind, 0, pose.hipsRotY, pose.hipsRotZ, alpha);
     // Distribute spine bend naturally across spine -> chest -> upperChest when available
@@ -250,32 +320,36 @@ export function createRigRetargeter(
       );
     }
 
-    const neckPitch = neckBind ? pose.headRotX * 0.32 : 0;
+    const headPitch = THREE.MathUtils.clamp(pose.headRotX, -0.45, 0.34);
+    const neckPitch = neckBind ? headPitch * 0.32 : 0;
     const neckYaw = neckBind ? pose.headRotY * 0.28 : 0;
     applyBinding(neckBind, neckPitch, neckYaw, pose.headRotZ * 0.25, alpha);
-    applyBinding(headBind, pose.headRotX - neckPitch, pose.headRotY - neckYaw, pose.headRotZ * (neckBind ? 0.75 : 1), alpha);
+    applyBinding(headBind, headPitch - neckPitch, pose.headRotY - neckYaw, pose.headRotZ * (neckBind ? 0.75 : 1), alpha);
 
-    // Gentle, bounded clavicle elevation when raising arms overhead (prevents shoulder clipping through jackets/hoodies)
-    const autoLeftShrug = Math.max(0, Math.abs(pose.leftArmZ) - 1.35) * 0.06;
-    const autoRightShrug = Math.max(0, Math.abs(pose.rightArmZ) - 1.35) * 0.06;
-    const leftClav = THREE.MathUtils.clamp((pose.leftShoulderZ ?? 0) * 0.4 + autoLeftShrug, -0.07, 0.07);
-    const rightClav = THREE.MathUtils.clamp((pose.rightShoulderZ ?? 0) * 0.4 - autoRightShrug, -0.07, 0.07);
+    // Clavicle elevation when raising arms overhead (prevents upper arms cutting into jacket/hoodie shoulder seams)
+    const autoLeftShrug = Math.max(0, Math.abs(leftArmZ) - 1.05) * 0.16;
+    const autoRightShrug = Math.max(0, Math.abs(rightArmZ) - 1.05) * 0.16;
+    const leftClav = THREE.MathUtils.clamp((pose.leftShoulderZ ?? 0) * 0.5 + autoLeftShrug, -0.24, 0.24);
+    const rightClav = THREE.MathUtils.clamp((pose.rightShoulderZ ?? 0) * 0.5 - autoRightShrug, -0.24, 0.24);
     applyBinding(leftShoulderBind, 0, 0, -leftClav, alpha);
     applyBinding(rightShoulderBind, 0, 0, -rightClav, alpha);
 
-    applyBinding(leftUpperArmBind, pose.leftArmX, pose.leftArmY ?? 0, -pose.leftArmZ, alpha);
+    applyBinding(leftUpperArmBind, pose.leftArmX, pose.leftArmY ?? 0, -leftArmZ, alpha);
     applyBinding(leftLowerArmBind, pose.leftForearmX, pose.leftForearmY ?? 0, 0, alpha);
-    applyBinding(rightUpperArmBind, pose.rightArmX, pose.rightArmY ?? 0, -pose.rightArmZ, alpha);
+    applyBinding(rightUpperArmBind, pose.rightArmX, pose.rightArmY ?? 0, -rightArmZ, alpha);
     applyBinding(rightLowerArmBind, pose.rightForearmX, pose.rightForearmY ?? 0, 0, alpha);
     applyBinding(leftHandBind, 0, 0, pose.leftWristZ ?? 0, alpha);
     applyBinding(rightHandBind, 0, 0, pose.rightWristZ ?? 0, alpha);
 
-    applyBinding(leftUpperLegBind, pose.leftLegX, 0, pose.leftLegZ, alpha);
+    applyBinding(leftUpperLegBind, pose.leftLegX, 0, -leftLegZ, alpha);
     applyBinding(leftLowerLegBind, pose.leftKneeX, 0, 0, alpha);
-    applyBinding(rightUpperLegBind, pose.rightLegX, 0, pose.rightLegZ, alpha);
+    applyBinding(rightUpperLegBind, pose.rightLegX, 0, -rightLegZ, alpha);
     applyBinding(rightLowerLegBind, pose.rightKneeX, 0, 0, alpha);
+    applyBinding(leftLegSubBind, pose.leftLegX * 0.78, 0, -leftLegZ * 0.78, alpha);
+    applyBinding(rightLegSubBind, pose.rightLegX * 0.78, 0, -rightLegZ * 0.78, alpha);
     applyBinding(leftFootBind, pose.leftAnkleX ?? -(pose.leftLegX + pose.leftKneeX) * 0.5, 0, 0, alpha);
     applyBinding(rightFootBind, pose.rightAnkleX ?? -(pose.rightLegX + pose.rightKneeX) * 0.5, 0, 0, alpha);
+    syncLegClothing?.();
   };
 }
 
@@ -314,6 +388,12 @@ function normalizeModelScene(modelScene: THREE.Group, hideDisplayBase: boolean) 
       mesh.frustumCulled = false;
     } else {
       otherMeshes.push({ mesh, bounds });
+    }
+    // Avoid Three.js two-pass BackSide/FrontSide `needsUpdate = true` churn per frame on transparent double-sided parts
+    for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (mat && mat.transparent && mat.side === THREE.DoubleSide) {
+        mat.forceSinglePass = true;
+      }
     }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -392,8 +472,11 @@ function prepareOrientation(
 ) {
   const dummy = () => new THREE.Object3D();
   const findBone = (name: keyof RetargetBones, ancestor?: THREE.Object3D): THREE.Object3D | undefined => {
-    if (vrm) return vrm.humanoid.getNormalizedBoneNode(name) ?? undefined;
-    for (const index of [boneIndexes.exact, boneIndexes.suffix]) {
+    if (vrm) {
+      if (name === 'leftLegSub' || name === 'rightLegSub') return undefined;
+      return vrm.humanoid.getNormalizedBoneNode(name) ?? undefined;
+    }
+    for (const index of [boneIndexes.exact, boneIndexes.suffix, boneIndexes.raw]) {
       for (const alias of BONE_ALIASES[name]) {
         const joint = index.get(alias)?.find((bone) => !ancestor || isDescendantOf(bone, ancestor));
         if (joint) return joint;
@@ -447,6 +530,8 @@ function prepareOrientation(
     rightFoot,
     leftToes: leftFoot && findBone(swapLegs ? 'rightToes' : 'leftToes', leftFoot),
     rightToes: rightFoot && findBone(swapLegs ? 'leftToes' : 'rightToes', rightFoot),
+    leftLegSub: findBone(swapLegs ? 'rightLegSub' : 'leftLegSub', hips),
+    rightLegSub: findBone(swapLegs ? 'leftLegSub' : 'rightLegSub', hips),
   };
 
   const proportions = height / 1.62;
@@ -481,8 +566,15 @@ function prepareOrientation(
       exclude: mappedSet,
       head: bones.head,
       chest: bones.chest,
+      upperChest: bones.upperChest,
       spine: bones.spine,
       hips: bones.hips,
+      leftHand: bones.leftHand,
+      rightHand: bones.rightHand,
+      leftUpperArm: bones.leftUpperArm,
+      rightUpperArm: bones.rightUpperArm,
+      leftLowerArm: bones.leftLowerArm,
+      rightLowerArm: bones.rightLowerArm,
       leftUpperLeg: bones.leftUpperLeg,
       rightUpperLeg: bones.rightUpperLeg,
       leftLowerLeg: bones.leftLowerLeg,
@@ -491,14 +583,20 @@ function prepareOrientation(
     });
   const footIk = createFootIkSolver(root, bones);
   const nativeMotionRig = vrm ? undefined : createNativeMotionRig(skeletons, mappedSet);
+  const syncLegClothing = createLegClothingFollower(bones);
   const motionSupport: AvatarMotionSupport = joints === core.length ? 'full' : joints > 0 ? 'partial' : 'static';
   return {
     ...bones,
     baseHipsY: bones.hips.position.y,
     metrics,
     motionSupport,
-    applyRetargetedPose: createRigRetargeter(root, bones),
-    motionRig: createMotionRig(root, bones, height),
+    applyRetargetedPose: createRigRetargeter(root, bones, syncLegClothing),
+    syncLegClothing,
+    applyJointCorrectives: vrm ? undefined : createGlbJointCorrectives(bones),
+    motionRig: createMotionRig(root, bones, height, {
+      leftUpperArm: relaxedUpperArm(bones.leftUpperArm, bones.leftLowerArm, -REST_ARM_CLEARANCE),
+      rightUpperArm: relaxedUpperArm(bones.rightUpperArm, bones.rightLowerArm, REST_ARM_CLEARANCE),
+    }),
     nativeMotionRig,
     handRig,
     springPhysics,

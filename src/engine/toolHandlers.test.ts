@@ -42,7 +42,7 @@ function makeRuntime(overrides: Partial<BuiltinToolRuntime> = {}) {
 test('create_reminder clamps delay, stores the reminder and celebrates', () => {
   setAppLocale('en');
   const { runtime, events, getReminders } = makeRuntime();
-  const message = executeBuiltinTool('create_reminder', { title: '  Drink water  ', delay_seconds: 1 }, runtime);
+  const message = executeBuiltinTool('create_reminder', { title: '  Drink water  ', delay_seconds: 1 }, runtime) as string;
   assert.match(message, /Reminder set/);
   assert.equal(getReminders().length, 1);
   assert.equal(getReminders()[0].title, 'Drink water');
@@ -58,12 +58,12 @@ test('list and delete operate on active reminders only', () => {
   runtime.addReminder(active);
   runtime.addReminder(done);
 
-  assert.match(executeBuiltinTool('list_reminders', {}, runtime), /Product Review/);
-  assert.doesNotMatch(executeBuiltinTool('list_reminders', {}, runtime), /Completed/);
+  assert.match(executeBuiltinTool('list_reminders', {}, runtime) as string, /Product Review/);
+  assert.doesNotMatch(executeBuiltinTool('list_reminders', {}, runtime) as string, /Completed/);
 
-  assert.match(executeBuiltinTool('delete_reminder', { title_keyword: 'Review' }, runtime), /Canceled reminder/);
+  assert.match(executeBuiltinTool('delete_reminder', { title_keyword: 'Review' }, runtime) as string, /Canceled reminder/);
   assert.equal(getReminders().some((reminder) => reminder.title === 'Product Review'), false);
-  assert.match(executeBuiltinTool('delete_reminder', { title_keyword: 'Missing' }, runtime), /No pending reminder/);
+  assert.match(executeBuiltinTool('delete_reminder', { title_keyword: 'Missing' }, runtime) as string, /No pending reminder/);
 });
 
 test('control_music reports the source that was paused', () => {
@@ -82,14 +82,14 @@ test('control_music reports the source that was paused', () => {
         getTrack: () => TRACK,
       } as BuiltinToolRuntime['music'],
     });
-    assert.match(executeBuiltinTool('control_music', { action: 'pause' }, runtime), expected);
+    assert.match(executeBuiltinTool('control_music', { action: 'pause' }, runtime) as string, expected);
   }
 });
 
 test('control_music switches tracks and reports the new track', () => {
   setAppLocale('en');
   const { runtime, events } = makeRuntime();
-  const message = executeBuiltinTool('control_music', { action: 'switch_track', track_id: 'midnight-lyre' }, runtime);
+  const message = executeBuiltinTool('control_music', { action: 'switch_track', track_id: 'midnight-lyre' }, runtime) as string;
   assert.match(message, /Midnight Lyre/);
   assert.ok(events.includes('track:midnight-lyre'));
 });
@@ -97,29 +97,46 @@ test('control_music switches tracks and reports the new track', () => {
 test('avatar and dance handlers validate their enum inputs', () => {
   setAppLocale('en');
   const valid = makeRuntime();
-  assert.match(executeBuiltinTool('switch_avatar', { avatar_id: 'shibahu' }, valid.runtime), /SHIBAHU/);
-  assert.match(executeBuiltinTool('switch_avatar', { avatar_id: 'nanally' }, valid.runtime), /NANALLY/);
+  assert.match(executeBuiltinTool('switch_avatar', { avatar_id: 'shibahu' }, valid.runtime) as string, /SHIBAHU/);
+  assert.match(executeBuiltinTool('switch_avatar', { avatar_id: 'nanally' }, valid.runtime) as string, /NANALLY/);
   assert.deepEqual(valid.events, ['avatar:shibahu', 'avatar:nanally']);
 
   const invalid = makeRuntime();
-  assert.match(executeBuiltinTool('switch_avatar', { avatar_id: 'someone-else' }, invalid.runtime), /Kept the current avatar/);
+  assert.match(executeBuiltinTool('switch_avatar', { avatar_id: 'someone-else' }, invalid.runtime) as string, /Kept the current avatar/);
   assert.equal(invalid.events.length, 0);
 
-  assert.match(executeBuiltinTool('trigger_dance_move', { move: 'spin' }, valid.runtime), /Performing the move/);
+  assert.match(executeBuiltinTool('trigger_dance_move', { move: 'spin' }, valid.runtime) as string, /Performing the move/);
   assert.ok(valid.events.includes('action:spin:excited:2.6'));
-  assert.match(executeBuiltinTool('trigger_dance_move', { move: 'moonwalk' }, valid.runtime), /not choreographed/);
+  assert.match(executeBuiltinTool('trigger_dance_move', { move: 'heart_hands' }, valid.runtime) as string, /Performing the move/);
+  assert.match(executeBuiltinTool('trigger_dance_move', { move: 'moonwalk' }, valid.runtime) as string, /not choreographed/);
+});
+
+test('perform_custom_motion routes saved clips and natural-language descriptions', async () => {
+  setAppLocale('en');
+  const calls: Array<{ motionId?: string; description?: string }> = [];
+  const { runtime } = makeRuntime({
+    performCustomMotion: async (req) => {
+      calls.push(req);
+      return `Performing ${req.motionId ?? req.description}`;
+    },
+  });
+  const byId = await executeBuiltinTool('perform_custom_motion', { motion_id: 'motion-1' }, runtime);
+  const byDesc = await executeBuiltinTool('perform_custom_motion', { custom_description: '举手转圈比耶' }, runtime);
+  assert.equal(byId, 'Performing motion-1');
+  assert.equal(byDesc, 'Performing 举手转圈比耶');
+  assert.deepEqual(calls, [{ motionId: 'motion-1' }, { description: '举手转圈比耶' }]);
 });
 
 test('unknown tools and runtime failures degrade to readable messages', () => {
   setAppLocale('en');
   const { runtime } = makeRuntime();
-  assert.match(executeBuiltinTool('self_destruct', {}, runtime), /unavailable/);
+  assert.match(executeBuiltinTool('self_destruct', {}, runtime) as string, /unavailable/);
 
   const broken = makeRuntime({
     addReminder: () => { throw new Error('Disk full'); },
   });
   assert.match(
-    executeBuiltinTool('create_reminder', { title: 'Test', delay_seconds: 5 }, broken.runtime),
+    executeBuiltinTool('create_reminder', { title: 'Test', delay_seconds: 5 }, broken.runtime) as string,
     /failed: Disk full/,
   );
 });
@@ -129,10 +146,10 @@ test('chat settings apply only validated preference values as a single patch', (
   const { runtime, events } = makeRuntime();
   assert.match(executeBuiltinTool('update_companion_settings', {
     name: ' Starlight ', scale: 1.2, quiet_companion: true, roam_enabled: false,
-  }, runtime), /renamed to "Starlight".*size set to 120%.*enabled Quiet Companion.*disabled Desktop Roaming/);
+  }, runtime) as string, /renamed to "Starlight".*size set to 120%.*enabled Quiet Companion.*disabled Desktop Roaming/);
   assert.deepEqual(events, ['settings:{"petName":"Starlight","petScale":1.2,"quietCompanion":true,"roamEnabled":false}']);
-  assert.match(executeBuiltinTool('update_companion_settings', { name: 'Lan', safetyMode: false }, runtime), /failed/);
-  assert.match(executeBuiltinTool('update_companion_settings', { scale: 120 }, runtime), /failed/);
-  assert.match(executeBuiltinTool('update_companion_settings', {}, runtime), /failed/);
+  assert.match(executeBuiltinTool('update_companion_settings', { name: 'Lan', safetyMode: false }, runtime) as string, /failed/);
+  assert.match(executeBuiltinTool('update_companion_settings', { scale: 120 }, runtime) as string, /failed/);
+  assert.match(executeBuiltinTool('update_companion_settings', {}, runtime) as string, /failed/);
   assert.equal(events.length, 1);
 });

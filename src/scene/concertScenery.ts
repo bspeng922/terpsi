@@ -10,6 +10,8 @@ export function createConcertDeck(surfaceVertex: string) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 20), new THREE.MeshBasicMaterial({ color: 0x080b15 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, FLOOR_HEIGHT, -1);
+  floor.updateMatrix();
+  floor.matrixAutoUpdate = false;
   const surface = new THREE.ShaderMaterial({
     uniforms: { pulse: { value: 0 } },
     vertexShader: surfaceVertex,
@@ -52,19 +54,28 @@ export function createConcertDeck(surfaceVertex: string) {
     `,
     toneMapped: false,
   });
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.9, .21, 80), [fascia, surface, fascia]);
+  const deckGeo = new THREE.CylinderGeometry(1.82, 1.9, .21, 64);
+  // Drop hidden bottom-cap group to eliminate an unseen draw call on every frame
+  deckGeo.groups = deckGeo.groups.slice(0, 2);
+  const deck = new THREE.Mesh(deckGeo, [fascia, surface]);
   deck.position.y = -.105;
   deck.scale.z = DECK_DEPTH;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.94, 2.01, .08, 80), fascia);
+  deck.updateMatrix();
+  deck.matrixAutoUpdate = false;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.94, 2.01, .08, 64), fascia);
   base.position.y = FLOOR_HEIGHT + .042;
   base.scale.z = DECK_DEPTH;
+  base.updateMatrix();
+  base.matrixAutoUpdate = false;
   group.add(floor, deck, base);
 
   const rim = new THREE.MeshBasicMaterial({ color: 0x6e9fff, toneMapped: false });
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(1.818, .012, 6, 80), rim);
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(1.818, .012, 4, 64), rim);
   rail.rotation.x = -Math.PI / 2;
   rail.scale.y = DECK_DEPTH;
   rail.position.y = -.008;
+  rail.updateMatrix();
+  rail.matrixAutoUpdate = false;
   group.add(rail);
 
   const segments = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
@@ -79,6 +90,7 @@ export function createConcertDeck(surfaceVertex: string) {
     lamps.setMatrixAt(i, matrix);
     lamps.setColorAt(i, light.setHex(Math.sin(angle) < 0 ? 0x57c7ff : 0xb480ff));
   }
+  lamps.matrixAutoUpdate = false;
   group.add(lamps);
   return {
     group,
@@ -92,20 +104,20 @@ export function createConcertDeck(surfaceVertex: string) {
 
 export function createConcertSpeakers(cyan: number, magenta: number) {
   const group = new THREE.Group();
-  const box = new RoundedBoxGeometry(1, 1, 1, 2, .08);
-  const housing = new THREE.MeshStandardMaterial({ color: 0x1c2438, metalness: .36, roughness: .56, envMapIntensity: .26 });
-  const recess = new THREE.MeshStandardMaterial({ color: 0x101624, metalness: .24, roughness: .78, envMapIntensity: .15 });
-  const frame = new THREE.MeshStandardMaterial({ color: 0x3a4863, metalness: .46, roughness: .45, envMapIntensity: .25 });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x090d17, roughness: .74, envMapIntensity: .1 });
-  const cone = new THREE.MeshStandardMaterial({ color: 0x26334b, metalness: .24, roughness: .55, envMapIntensity: .36 });
-  const outerRing = new THREE.TorusGeometry(.93, .067, 8, 36);
-  const lightingRing = new THREE.TorusGeometry(.8, .023, 6, 36);
-  const soundRing = new THREE.RingGeometry(.94, 1, 48);
-  const cap = new THREE.SphereGeometry(1, 20, 12);
+  const box = new RoundedBoxGeometry(1, 1, 1, 1, .08);
+  // Speaker cabinets share one Phong material via instanceColor to consolidate 10 cabinet draws into 2
+  const cabinetMat = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x52678a, shininess: 32 });
+  const frame = new THREE.MeshPhongMaterial({ color: 0x3a4863, specular: 0x7085ad, shininess: 42 });
+  const rubber = new THREE.MeshPhongMaterial({ color: 0x090d17, specular: 0x1a2236, shininess: 16 });
+  const cone = new THREE.MeshPhongMaterial({ color: 0x26334b, specular: 0x516890, shininess: 32 });
+  const outerRing = new THREE.TorusGeometry(.93, .067, 6, 28);
+  const lightingRing = new THREE.TorusGeometry(.8, .023, 5, 28);
+  const soundRing = new THREE.RingGeometry(.94, 1, 32);
+  const cap = new THREE.SphereGeometry(1, 14, 10);
   const bowl = new THREE.LatheGeometry([
     new THREE.Vector2(.88, .12), new THREE.Vector2(.8, .133), new THREE.Vector2(.66, .075),
     new THREE.Vector2(.42, -.02), new THREE.Vector2(.22, -.07), new THREE.Vector2(0, -.09),
-  ], 36);
+  ], 24);
   // The profile faces out of the cabinet, with the dust cap set back from the surround.
   bowl.rotateX(Math.PI / 2);
   const view = new THREE.Vector2();
@@ -116,6 +128,11 @@ export function createConcertSpeakers(cyan: number, magenta: number) {
     { radius: .172, height: 1.93, z: .302, amplitude: .06 },
   ];
 
+  const housingColor = new THREE.Color(0x1c2438);
+  const recessColor = new THREE.Color(0x101624);
+  const frameColor = new THREE.Color(0x3a4863);
+  const rubberColor = new THREE.Color(0x090d17);
+
   const towers = [-1, 1].map((side) => {
     const tower = new THREE.Group();
     group.add(tower);
@@ -123,34 +140,45 @@ export function createConcertSpeakers(cyan: number, magenta: number) {
     tower.rotation.y = -side * .19;
     const color = new THREE.Color(side < 0 ? cyan : magenta);
     const indicator = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-    const panels = new Map<THREE.Material, THREE.Matrix4[]>();
+    const cabinetParts: Array<{ matrix: THREE.Matrix4; tint: THREE.Color }> = [];
 
-    function panel(material: THREE.Material, size: [number, number, number], y: number, z: number, x = 0) {
-      const transforms = panels.get(material) ?? [];
-      transforms.push(new THREE.Matrix4().makeScale(...size).setPosition(x, y, z));
-      panels.set(material, transforms);
+    function panel(tint: THREE.Color, size: [number, number, number], y: number, z: number, x = 0) {
+      cabinetParts.push({ matrix: new THREE.Matrix4().makeScale(...size).setPosition(x, y, z), tint });
     }
 
-    panel(housing, [.99, .10, .78], .05, 0);
-    panel(frame, [.83, .029, .62], .112, .006);
-    panel(housing, [.81, 1.01, .59], .635, 0);
-    panel(frame, [.736, .928, .04], .635, .293);
-    panel(recess, [.673, .864, .037], .635, .314);
-    panel(housing, [.69, 1.14, .52], 1.72, -.02);
-    panel(frame, [.626, 1.059, .041], 1.72, .24);
-    panel(recess, [.568, .998, .034], 1.72, .26);
-    panel(indicator, [.212, .024, .018], 2.139, .282);
-    for (const x of [-.135, .135]) panel(rubber, [.183, .054, .019], .283, .341, x);
-    for (const [material, transforms] of panels) {
-      const pieces = new THREE.InstancedMesh(box, material, transforms.length);
-      transforms.forEach((transform, i) => pieces.setMatrixAt(i, transform));
-      tower.add(pieces);
-    }
+    panel(housingColor, [.99, .10, .78], .05, 0);
+    panel(frameColor, [.83, .029, .62], .112, .006);
+    panel(housingColor, [.81, 1.01, .59], .635, 0);
+    panel(frameColor, [.736, .928, .04], .635, .293);
+    panel(recessColor, [.673, .864, .037], .635, .314);
+    panel(housingColor, [.69, 1.14, .52], 1.72, -.02);
+    panel(frameColor, [.626, 1.059, .041], 1.72, .24);
+    panel(recessColor, [.568, .998, .034], 1.72, .26);
+    for (const x of [-.135, .135]) panel(rubberColor, [.183, .054, .019], .283, .341, x);
+
+    const cabinet = new THREE.InstancedMesh(box, cabinetMat, cabinetParts.length);
+    cabinetParts.forEach(({ matrix: m, tint }, i) => {
+      cabinet.setMatrixAt(i, m);
+      cabinet.setColorAt(i, tint);
+    });
+    cabinet.matrixAutoUpdate = false;
+    tower.add(cabinet);
+
+    const badge = new THREE.Mesh(box, indicator);
+    badge.scale.set(.212, .024, .018);
+    badge.position.set(0, 2.139, .282);
+    badge.updateMatrix();
+    badge.matrixAutoUpdate = false;
+    tower.add(badge);
 
     const surrounds = new THREE.InstancedMesh(outerRing, frame, drivers.length);
     const lights = new THREE.InstancedMesh(lightingRing, indicator, drivers.length);
     const membranes = new THREE.InstancedMesh(bowl, cone, drivers.length);
     const domes = new THREE.InstancedMesh(cap, rubber, drivers.length);
+    surrounds.matrixAutoUpdate = false;
+    lights.matrixAutoUpdate = false;
+    membranes.matrixAutoUpdate = false;
+    domes.matrixAutoUpdate = false;
     for (const moving of [membranes, domes]) {
       moving.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       moving.frustumCulled = false;

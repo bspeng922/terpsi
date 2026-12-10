@@ -15,7 +15,7 @@ import type { ChatterCategory } from './engine/chatter/types';
 import type { DanceSequence, MotionContent, MotionEntry, MotionImport, MotionLibrary, SequenceDraft } from './types/motions';
 import type { AppLocale } from './i18n/types';
 
-export type PanelTab = 'persona' | 'appearance' | 'avatar' | 'music' | 'mcp' | 'ai' | 'memory' | 'security';
+export type PanelTab = 'persona' | 'appearance' | 'motions' | 'music' | 'mcp' | 'ai' | 'memory' | 'security' | 'avatar';
 export type SettingsSection = PanelTab;
 export type BubblePlacement = 'top' | 'bottom';
 export type ModelSlot = 'chat' | 'image' | 'speech' | 'transcribe' | 'realtime';
@@ -197,7 +197,15 @@ export interface DesktopBridge {
   getSystemIdleSeconds(): Promise<number>;
   getLoginItemStatus(): Promise<LoginItemStatus>;
   setLoginItemEnabled(enabled: boolean): Promise<LoginItemStatus>;
-  connectRealtime(request: { id: string; sdp: string; persona: PersonaId; petName: string; personaDescription: string; locale?: AppLocale }): Promise<string>;
+  connectRealtime(request: {
+    id: string;
+    sdp: string;
+    persona: PersonaId;
+    petName: string;
+    personaDescription: string;
+    locale?: AppLocale;
+    customMotions?: Array<{ id: string; name: string; format: string; description?: string }>;
+  }): Promise<string>;
   stopRealtimeConnection(id: string): void;
   getAiSettings(): Promise<AiSettings>;
   saveAiSettings(settings: AiSettingsDraft): Promise<AiSettings>;
@@ -348,6 +356,12 @@ export interface DesktopBridge {
   deleteMotion(id: string): Promise<void>;
   saveDanceSequence(value: SequenceDraft & { id?: string; revision?: string }): Promise<DanceSequence>;
   deleteDanceSequence(value: Pick<DanceSequence, 'id' | 'revision'>): Promise<void>;
+  generateAiMotion(value: { description: string; locale?: AppLocale }): Promise<MotionImport>;
+  composeAiChoreography(value: {
+    description: string;
+    locale?: AppLocale;
+    catalog: Array<{ id: string; label: string; tag?: string }>;
+  }): Promise<SequenceDraft>;
   onCompanionChanged(callback: (area: CompanionChange) => void): () => void;
   listCustomAvatars(): Promise<CustomAvatarEntry[]>;
   saveCustomAvatar(payload: { fileName: string; bytes: Uint8Array }): Promise<{

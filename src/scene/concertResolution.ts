@@ -1,7 +1,7 @@
 const SCALE_STEPS = [1, .85, .7, .55];
-const TARGET_FPS = 45;
+const TARGET_FPS = 50;
 const SAMPLE_MS = 1200;
-const WARMUP_MS = 1200;
+const WARMUP_MS = 800;
 
 export function createConcertResolution() {
   let step = 0;
@@ -34,7 +34,7 @@ export function createConcertResolution() {
       const fps = frames * 1000 / elapsed;
       frames = 0;
       sampleStart = now;
-      if (previousFps && fps < previousFps + 3) {
+      if (previousFps && fps < previousFps + 1) {
         // A display refresh limit or unrelated CPU work won't improve when
         // rendering fewer pixels. Restore the last more detailed buffer.
         step--;

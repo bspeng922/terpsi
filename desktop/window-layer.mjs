@@ -8,7 +8,7 @@
  *   Side effects: Calls Electron BrowserWindow.setAlwaysOnTop / setVisibleOnAllWorkspaces / moveTop.
  */
 
-const KEEPALIVE_INTERVAL_MS = 2500;
+const KEEPALIVE_INTERVAL_MS = 12000;
 const REASSERT_MIN_GAP_MS = 120;
 
 export function applyPetWindowLayer(win, { alwaysOnTop, concertMode = false, platform = process.platform }) {

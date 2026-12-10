@@ -115,11 +115,11 @@ const FINGERS: readonly Finger[] = ['thumb', 'index', 'middle', 'ring', 'little'
 const SEGMENTS: readonly Segment[] = ['proximal', 'intermediate', 'distal'];
 
 const FINGER_ALIASES: Record<Finger, readonly string[]> = {
-  thumb: ['thumb', 'pollex', 'fthumb'],
-  index: ['index', 'findex', 'pointer'],
-  middle: ['middle', 'fmiddle', 'mid'],
-  ring: ['ring', 'fring'],
-  little: ['little', 'pinky', 'flittle', 'fpinky'],
+  thumb: ['thumb', 'pollex', 'fthumb', '親指'],
+  index: ['index', 'findex', 'pointer', '人指', '人差指', '人差し指'],
+  middle: ['middle', 'fmiddle', 'mid', '中指'],
+  ring: ['ring', 'fring', '薬指'],
+  little: ['little', 'pinky', 'flittle', 'fpinky', '小指'],
 };
 
 const VRM_FINGER_NAME: Record<Side, Record<Finger, readonly [VRMHumanBoneName, VRMHumanBoneName, VRMHumanBoneName]>> = {
@@ -182,11 +182,22 @@ function matchBipedFinger(raw: string): { finger: Finger; seg: 0 | 1 | 2 } | nul
 }
 
 function normalizeBoneKey(raw: string): string {
-  return raw.toLowerCase().replace(/(?:[_.-]\d+)+$/, '').replace(/^(?:bip\d+|mixamorig\d*)/, '').replace(/[^a-z0-9]+/g, '');
+  return raw
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .toLowerCase()
+    .replace(/(?:[_.-]\d{2,})?$/, (suffix) => (/^[_.-]0?[1-4]$/.test(suffix) ? suffix : ''))
+    .replace(/^(?:bip\d+|mixamorig\d*)/, '')
+    .replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/g, '');
 }
 
 function detectSegmentIndex(name: string, finger: Finger, depthFromHand: number): 0 | 1 | 2 | null {
-  const withoutFinger = name.replace(new RegExp(FINGER_ALIASES[finger].join('|'), 'g'), '');
+  // MMD thumb chains can start at 0, while the other digits start at 1.
+  if (finger === 'thumb' && name.includes('親指') && depthFromHand >= 1 && depthFromHand <= 3) {
+    return (depthFromHand - 1) as 0 | 1 | 2;
+  }
+  const withoutFinger = name
+    .replace(new RegExp(FINGER_ALIASES[finger].join('|'), 'g'), '')
+    .replace(/[lr]$/, '');
   if (/distal|end|tip|0?3$/.test(withoutFinger)) return 2;
   if (/intermediate|middle|mid|0?2$/.test(withoutFinger)) return 1;
   if (/proximal|metacarpal|base|0?1$/.test(withoutFinger)) return 0;

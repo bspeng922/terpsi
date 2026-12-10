@@ -10,6 +10,7 @@
  *   Side effects: Adjusts upper/lower leg quaternions analytically when a foot penetrates floor plane.
  */
 import * as THREE from 'three';
+import { collectChainAncestors, updateOrderedMatrices } from './boneChainUtils';
 
 export interface FootIkBones {
   leftUpperLeg?: THREE.Object3D;
@@ -38,6 +39,8 @@ const _hipToAnkle = new THREE.Vector3();
 const _hipToTarget = new THREE.Vector3();
 const _hipToKnee = new THREE.Vector3();
 const _kneeToAnkle = new THREE.Vector3();
+const _dirUpper = new THREE.Vector3();
+const _dirLower = new THREE.Vector3();
 const _bendAxis = new THREE.Vector3();
 const _qSwing = new THREE.Quaternion();
 const _qDelta = new THREE.Quaternion();
@@ -90,13 +93,13 @@ function solveLeg(chain: LegChain, root: THREE.Object3D, grounded: boolean, dt: 
   if (curUpperLen < 1e-4 || curLowerLen < 1e-4) return;
 
   // Current interior angle between (-hipToKnee) and kneeToAnkle
-  const dirUpper = _hipToKnee.clone().divideScalar(curUpperLen);
-  const dirLower = _kneeToAnkle.clone().divideScalar(curLowerLen);
-  const curCos = THREE.MathUtils.clamp(-dirUpper.dot(dirLower), -1, 1);
+  _dirUpper.copy(_hipToKnee).divideScalar(curUpperLen);
+  _dirLower.copy(_kneeToAnkle).divideScalar(curLowerLen);
+  const curCos = THREE.MathUtils.clamp(-_dirUpper.dot(_dirLower), -1, 1);
   const curKneeInterior = Math.acos(curCos);
 
   // Bend axis: perpendicular to leg plane; default to character right (+X in root space) when leg is straight
-  _bendAxis.crossVectors(dirUpper, dirLower);
+  _bendAxis.crossVectors(_dirUpper, _dirLower);
   if (_bendAxis.lengthSq() < 1e-5) {
     _bendAxis.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(_qWorld));
   } else {
@@ -123,6 +126,7 @@ function solveLeg(chain: LegChain, root: THREE.Object3D, grounded: boolean, dt: 
 export function createFootIkSolver(root: THREE.Object3D, bones: FootIkBones) {
   root.updateMatrixWorld(true);
   const chains: LegChain[] = [];
+  const trackedLeaves: THREE.Object3D[] = [];
 
   for (const [hip, knee, ankle] of [
     [bones.leftUpperLeg, bones.leftLowerLeg, bones.leftFoot],
@@ -135,6 +139,7 @@ export function createFootIkSolver(root: THREE.Object3D, bones: FootIkBones) {
     const upperLen = h.distanceTo(k);
     const lowerLen = k.distanceTo(f);
     if (upperLen < 0.04 || lowerLen < 0.04) continue;
+    trackedLeaves.push(hip, knee, ankle);
     chains.push({
       hip,
       knee,
@@ -147,10 +152,13 @@ export function createFootIkSolver(root: THREE.Object3D, bones: FootIkBones) {
   }
 
   if (chains.length === 0) return undefined;
+  const kinematicNodes = collectChainAncestors(root, trackedLeaves);
 
   return {
     apply(grounded: boolean, dt: number) {
-      root.updateMatrixWorld(true);
+      if (!grounded && chains.every((chain) => chain.blend < 0.01)) return;
+      // Update only leg ancestor chains instead of traversing the entire 200+ node avatar hierarchy
+      updateOrderedMatrices(root, kinematicNodes);
       for (const chain of chains) {
         solveLeg(chain, root, grounded, dt);
       }
