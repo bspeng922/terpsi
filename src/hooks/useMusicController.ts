@@ -154,9 +154,22 @@ export function useMusicController({
       syncAudioSource();
       noticeRef.current(translateText('Live mic listening is on! Play music nearby and I will dance right on beat.'));
     } catch (error) {
-      noticeRef.current(error instanceof DOMException
-        ? translateText('Could not open microphone. Please check system permissions.')
-        : error instanceof Error ? error.message : translateText('Could not open microphone.'), true);
+      let message = error instanceof Error ? error.message : translateText('Could not open microphone.');
+      if (error instanceof DOMException) {
+        switch (error.name) {
+          case 'NotAllowedError':
+            message = translateText('Please allow Terpsi to use your microphone in system privacy settings.');
+            break;
+          case 'NotFoundError':
+            message = translateText('No microphone was found. Check your system sound input settings.');
+            break;
+          case 'NotReadableError':
+          case 'AbortError':
+            message = translateText('Could not start the microphone. Check your selected sound input and try again.');
+            break;
+        }
+      }
+      noticeRef.current(message, true);
     }
   }, [engine, onWake, syncAudioSource]);
 

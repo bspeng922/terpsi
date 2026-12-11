@@ -7,7 +7,7 @@
  *   atomic storage/encryption to `storage-io.mjs`, and companion/AI/MCP/audio to domain modules.
  *   Side effects: Creates BrowserWindows, Tray, global shortcut, IPC handlers, and native sidecar.
  */
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, session, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, systemPreferences, Tray } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -19,6 +19,7 @@ import { desktopMenuLabels, detectSystemLocale, normalizeLocale } from './deskto
 import { safeMoveFile } from './file-skill.mjs';
 import { registerLoginItemSettings } from './login-items.mjs';
 import { callCompanionSkill, callMcpTool, closeAllMcpSessions, probeMcp } from './mcp.mjs';
+import { registerMicrophonePermissions } from './microphone-permissions.mjs';
 import { BASE_STAGE_HEIGHT, BUBBLE_BAND, clampPetScale, fitPetScale } from './pet-layout.mjs';
 import { protectKey, readJson, saveJson, unprotectKey } from './storage-io.mjs';
 import { createSystemAudioCapture } from './system-audio.mjs';
@@ -564,16 +565,10 @@ async function start() {
     if (state.pendingShowPanel) showPanelWindow();
   });
 
-  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(contents === state.pet.webContents && permission === 'media'
-      && details.isMainFrame && details.requestingUrl === state.rendererUrl
-      && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio');
-  });
-  session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) => {
-    let expectedOrigin = '';
-    try { expectedOrigin = new URL(state.rendererUrl).origin; } catch { /* file:// */ }
-    const originOk = !expectedOrigin || expectedOrigin === 'null' || origin === expectedOrigin;
-    return contents === state.pet.webContents && permission === 'media' && details.mediaType === 'audio' && details.isMainFrame && originOk;
+  registerMicrophonePermissions({
+    webContents: state.pet.webContents,
+    rendererUrl: state.rendererUrl,
+    macMediaAccess: isMac ? systemPreferences : undefined,
   });
 
   // Register IPC handlers
