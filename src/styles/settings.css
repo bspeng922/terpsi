@@ -717,6 +717,93 @@
   padding-top: 10px;
 }
 
+.choreography-step {
+  --choreography-control-size: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-inline-size: 0;
+  padding-block: 4px;
+  border-block-start: 1px solid var(--glass-divider);
+}
+
+.choreography-step-main {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.choreography-step-number {
+  flex: 0 0 1.5rem;
+  color: var(--glass-muted);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.choreography-step-motion {
+  flex: 1;
+  min-inline-size: 0;
+  container: choreography-motion / inline-size;
+}
+
+.choreography-step .styled-select-trigger {
+  gap: 6px;
+  height: auto;
+  min-height: var(--choreography-control-size);
+  padding-inline: 8px;
+}
+
+@container choreography-motion (inline-size < 11rem) {
+  .choreography-step .styled-select-trigger .styled-select-badge {
+    display: none;
+  }
+}
+
+.choreography-step-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.choreography-step .desktop-icon-btn {
+  width: var(--choreography-control-size);
+  height: var(--choreography-control-size);
+}
+
+.choreography-step-timing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.choreography-step-timing .settings-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.choreography-step-timing .settings-field input {
+  width: 4rem;
+  min-height: var(--choreography-control-size);
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .choreography-step {
+    --choreography-control-size: 2.75rem;
+  }
+  .choreography-step-main {
+    flex-basis: 23rem;
+  }
+}
+
 .skill-details summary,
 .skill-error summary {
   cursor: pointer;

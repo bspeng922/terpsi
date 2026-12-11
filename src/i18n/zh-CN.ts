@@ -215,7 +215,11 @@ export const ZH_CN_BUNDLE: LocaleBundle = {
     'Add Step': '加一段',
     'Preview Routine': '试跳编舞',
     'Save Routine': '保存编舞',
-    'New Routine': '新建编舞',
+    'Save Changes': '保存修改',
+    'Editing "{name}"': '正在编辑「{name}」',
+    'Restore Original': '恢复原始编舞',
+    'Cancel Editing': '取消编辑',
+    'Clear Draft': '清空草稿',
     'Preview Clip': '试跳片段',
     'Save to Library': '加入动作库',
 

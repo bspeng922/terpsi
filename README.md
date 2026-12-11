@@ -67,8 +67,8 @@ Drive dances from live system audio or built-in groove tracks, preview signature
 
 ### Desktop Installers
 
-- **Windows (x64)**: Run `Terpsi-Setup-0.1.1-x64.exe`. Terpsi starts near the bottom-right corner of your primary monitor and is always reachable from the system tray.
-- **macOS (Apple Silicon, macOS 14.2+)**: Open `Terpsi-0.1.1-mac-arm64.dmg` and drag Terpsi to **Applications**. Grant Screen & System Audio Recording permission when enabling live system audio capture.
+- **Windows (x64)**: Run `Terpsi-Setup-0.1.2-x64.exe`. Terpsi starts near the bottom-right corner of your primary monitor and is always reachable from the system tray.
+- **macOS (Apple Silicon, macOS 14.2+)**: Open `Terpsi-0.1.2-mac-arm64.dmg` and drag Terpsi to **Applications**. Grant Screen & System Audio Recording permission when enabling live system audio capture.
 
 ### GitHub Actions Packaging
 

@@ -1,7 +1,7 @@
 {
   "name": "terpsi",
   "productName": "Terpsi",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Terpsi 3D desktop companion",
@@ -18,7 +18,7 @@
     "build:audio": "node desktop/build-system-audio.mjs",
     "lint": "tsc --noEmit",
     "icons": "electron tools/build-icons.mjs",
-    "test": "tsx --test --experimental-sqlite src/engine/terpsiEngine.test.ts src/engine/toolHandlers.test.ts src/engine/userBehavior.test.ts src/engine/specialDays.test.ts src/scene/presetActions.test.ts src/scene/externalAvatar.test.ts src/scene/petClickSequence.test.ts src/scene/choreography.test.ts src/scene/concertResolution.test.ts src/scene/animationUpgrade.test.ts src/engine/chatter/chatter.test.ts src/state/preferences.test.ts src/audio/systemAudioAnalysis.test.ts src/audio/audioHardening.test.ts desktop/ai.test.mjs desktop/ai-motion.test.mjs desktop/mcp.test.mjs desktop/custom-avatars.test.mjs desktop/companion.test.mjs desktop/new-skills.test.mjs desktop/security-and-memory.test.mjs desktop/login-items.test.mjs tools/assets.test.mjs",
+    "test": "tsx --test --experimental-sqlite src/engine/terpsiEngine.test.ts src/engine/toolHandlers.test.ts src/engine/userBehavior.test.ts src/engine/specialDays.test.ts src/scene/presetActions.test.ts src/scene/externalAvatar.test.ts src/scene/petClickSequence.test.ts src/scene/choreography.test.ts src/scene/concertResolution.test.ts src/scene/animationUpgrade.test.ts src/engine/chatter/chatter.test.ts src/state/preferences.test.ts src/audio/systemAudioAnalysis.test.ts src/audio/audioHardening.test.ts desktop/ai.test.mjs desktop/ai-motion.test.mjs desktop/mcp.test.mjs desktop/custom-avatars.test.mjs desktop/companion.test.mjs desktop/new-skills.test.mjs desktop/security-and-memory.test.mjs desktop/login-items.test.mjs desktop/microphone-permissions.test.mjs tools/assets.test.mjs",
     "package:win": "npm run build:audio -- --package && npm run build && electron-builder --win --x64",
     "package:mac": "npm run build:audio -- --package && npm run build && electron-builder --mac -c.mac.identity=- -c.mac.hardenedRuntime=false"
   },

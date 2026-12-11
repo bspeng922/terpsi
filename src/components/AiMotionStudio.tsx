@@ -4,7 +4,7 @@
  *
  * CALLING SPEC:
  *   <AiMotionGenerator busy syncMusic onPreview onStop onRun /> -> JSX.Element
- *   <AiChoreographyBar busy syncMusic catalog onComposed onPreview onRun /> -> JSX.Element
+ *   <AiChoreographyBar busy syncMusic catalog prompt onPromptChange onComposed onPreview onRun /> -> JSX.Element
  *   Side effects: Calls window.terpsi.generateAiMotion / composeAiChoreography / importMotion.
  */
 import { useState } from 'react';
@@ -133,6 +133,8 @@ interface AiChoreographyBarProps {
   busy: boolean;
   syncMusic: boolean;
   catalog: MoveCatalogItem[];
+  prompt: string;
+  onPromptChange: (prompt: string) => void;
   onComposed: (draft: SequenceDraft) => void;
   onPreview: (sequence: SequenceDraft, clip?: MotionImport, syncMusic?: boolean) => Promise<void>;
   onRun: (action: () => Promise<void>, message?: string) => Promise<void>;
@@ -142,12 +144,13 @@ export function AiChoreographyBar({
   busy,
   syncMusic,
   catalog,
+  prompt,
+  onPromptChange,
   onComposed,
   onPreview,
   onRun,
 }: AiChoreographyBarProps) {
   const { t, locale } = useI18n();
-  const [prompt, setPrompt] = useState('');
 
   return (
     <div className="skill-details">
@@ -165,7 +168,7 @@ export function AiChoreographyBar({
           disabled={busy}
           value={prompt}
           placeholder={t('e.g. 124 BPM energetic idol stage: wave hello, popping & waacking combo, spin turn, and finish with heart hands')}
-          onChange={(event) => setPrompt(event.target.value)}
+          onChange={(event) => onPromptChange(event.target.value)}
         />
       </div>
       <div className="settings-actions">

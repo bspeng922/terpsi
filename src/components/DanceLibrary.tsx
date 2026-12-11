@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Footprints, Play, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Footprints, Play, Trash2, Upload } from 'lucide-react';
 import { MAX_SEQUENCE_STEPS, MOTION_FILE_BYTES, MOTION_FILE_MIB } from '../../desktop/motion-format.mjs';
 import { BUILTIN_MOTION_CLIPS } from '../scene/builtInMotions';
 import { useI18n } from '../i18n';
@@ -34,18 +34,23 @@ export interface DanceLibraryProps {
 
 type Draft = SequenceDraft & Partial<Pick<DanceSequence, 'id' | 'revision'>>;
 const newStep = (): SequenceStep => ({ motionId: STREET_ACTION_IDS[0], beats: 4, transition: 0.5 });
-const newDraft = (): Draft => ({ name: '', bpm: 120, loop: true, steps: [newStep()] });
+const EMPTY_DRAFT: Draft = { name: '', bpm: 120, loop: true, steps: [newStep()] };
 
 export function DanceLibrary({ data, error, bones, concertId, onConcertChange, onPreview, onPlay, onStop }: DanceLibraryProps) {
   const { t, localizeActionCategory, localizeBuiltinMotion, localizeActionLabel } = useI18n();
   const clipSelectId = useId();
   const concertSelectId = useId();
+  const choreographyHeadingId = useId();
   const bridge = window.terpsi;
   const picker = useRef<HTMLInputElement>(null);
+  const routineName = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<ReturnType<typeof inspectMotionFile> | null>(null);
   const [candidate, setCandidate] = useState<MotionImport | null>(null);
   const [clipIndex, setClipIndex] = useState(0);
-  const [draft, setDraft] = useState<Draft>(newDraft);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [originalDraft, setOriginalDraft] = useState(EMPTY_DRAFT);
+  const [draftKey, setDraftKey] = useState(0);
+  const [choreographyPrompt, setChoreographyPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [syncMusic, setSyncMusic] = useState(true);
@@ -139,10 +144,27 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
     });
   }
 
+  function startDraft(value: Draft) {
+    setOriginalDraft(value);
+    setDraft(value);
+    // Reset the motion pickers when replacing the draft.
+    setDraftKey((key) => key + 1);
+  }
+
+  function clearDraft() {
+    if (!routineName.current) return;
+    startDraft(EMPTY_DRAFT);
+    setChoreographyPrompt('');
+    onStop();
+  }
+
   function save(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
-    void perform(async () => setDraft(await bridge.saveDanceSequence(draft)), t('Routine saved.'));
+    if (busy || !data) return;
+    void perform(async () => {
+      await bridge.saveDanceSequence(draft);
+      clearDraft();
+    }, t('Routine saved.'));
   }
 
   return (
@@ -266,12 +288,14 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
         </div>
       ))}
 
-      <h3 className="settings-heading">{t('Beat Choreography')}</h3>
+      <h3 id={choreographyHeadingId} className="settings-heading">{t('Beat Choreography')}</h3>
       <AiChoreographyBar
         busy={busy}
         syncMusic={syncMusic}
         catalog={aiCatalog}
-        onComposed={(composed) => setDraft(composed)}
+        prompt={choreographyPrompt}
+        onPromptChange={setChoreographyPrompt}
+        onComposed={startDraft}
         onPreview={onPreview}
         onRun={perform}
       />
@@ -292,87 +316,126 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
           </div>
           <div className="settings-actions">
             <button type="button" className="desktop-secondary" disabled={busy} onClick={() => void perform(() => onPlay(sequence.id, syncMusic))}>{t('Preview')}</button>
-            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => setDraft(sequence)}>{t('Edit')}</button>
+            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => {
+              startDraft(sequence);
+              setChoreographyPrompt('');
+              setStatus('');
+              routineName.current?.focus();
+            }}>{t('Edit')}</button>
             <button type="button" className="desktop-secondary" disabled={busy} onClick={() => void perform(async () => {
               await bridge.deleteDanceSequence(sequence);
               if (concertId === sequence.id) onConcertChange(STREET_SEQUENCE_ID);
-              if (draft.id === sequence.id) setDraft(newDraft());
+              if (draft.id === sequence.id) clearDraft();
             })}>{t('Remove')}</button>
           </div>
         </div>
       ))}
 
-      <form className="skill-details" onSubmit={save}>
-        <div className="grid grid-cols-1 sm:grid-cols-[minmax(180px,1.5fr)_minmax(110px,0.75fr)_auto] gap-3 items-end">
-          <label className="settings-field">
+      <form className="skill-details" aria-labelledby={choreographyHeadingId} onSubmit={save}>
+        {draft.id && <p className="settings-note">{t('Editing "{name}"', { name: originalDraft.name })}</p>}
+        <div className="flex flex-wrap items-end gap-2 gap-x-3">
+          <label className="settings-field grow basis-44 max-w-72">
             <span>{t('Routine Name')}</span>
-            <input required maxLength={80} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+            <input ref={routineName} required maxLength={80} disabled={busy} value={draft.name}
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
           </label>
-          <label className="settings-field">
+          <label className="settings-field w-[6.5rem] shrink-0">
             <span>{t('Fallback BPM')}</span>
-            <input type="number" required min={45} max={240} value={Number.isNaN(draft.bpm) ? '' : draft.bpm}
+            <input type="number" required min={45} max={240} disabled={busy} value={Number.isNaN(draft.bpm) ? '' : draft.bpm}
               onChange={(event) => setDraft({ ...draft, bpm: event.target.valueAsNumber })} />
           </label>
           <label className="settings-note inline-flex items-center gap-1.5 h-9 px-1 cursor-pointer whitespace-nowrap">
-            <input type="checkbox" checked={draft.loop} onChange={(event) => setDraft({ ...draft, loop: event.target.checked })} /> {t('Loop')}
+            <input type="checkbox" disabled={busy} checked={draft.loop} onChange={(event) => setDraft({ ...draft, loop: event.target.checked })} /> {t('Loop')}
           </label>
         </div>
-        {draft.steps.map((step, index) => (
-          <fieldset className="skill-details" key={index}>
-            <legend className="settings-note">{t('Step {n}', { n: index + 1 })}</legend>
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(200px,1.6fr)_minmax(96px,0.65fr)_minmax(110px,0.75fr)] gap-3 items-end">
-              <div className="settings-field">
-                <label htmlFor={`${concertSelectId}-step-${index}`}>{t('Motion')}</label>
-                <StyledSelect
-                  id={`${concertSelectId}-step-${index}`}
-                  value={step.motionId}
-                  options={moveOptions}
-                  searchable
-                  searchPlaceholder={t('Search motions…')}
-                  onChange={(value) => stepChange(index, { motionId: value })}
-                />
+        <div>
+          {draft.steps.map((step, index) => (
+            <fieldset className="choreography-step" key={`${draftKey}-${index}`} disabled={busy}>
+              <legend className="sr-only">{t('Step {n}', { n: index + 1 })}</legend>
+              <div className="choreography-step-main">
+                <span className="choreography-step-number" aria-hidden="true">{index + 1}</span>
+                <div className="choreography-step-motion">
+                  <label className="sr-only" htmlFor={`${concertSelectId}-step-${index}`}>{t('Motion')}</label>
+                  <StyledSelect
+                    id={`${concertSelectId}-step-${index}`}
+                    value={step.motionId}
+                    options={moveOptions}
+                    searchable
+                    searchPlaceholder={t('Search motions…')}
+                    onChange={(value) => stepChange(index, { motionId: value })}
+                  />
+                </div>
+                <div className="choreography-step-actions">
+                  <button
+                    type="button"
+                    className="desktop-icon-btn"
+                    aria-label={t('Preview Step')}
+                    title={t('Preview Step')}
+                    onClick={() => {
+                      const bpm = Number.isFinite(draft.bpm) ? Math.min(240, Math.max(45, Math.round(draft.bpm))) : 120;
+                      const beats = Number.isFinite(step.beats) ? Math.min(32, Math.max(1, Math.round(step.beats))) : 4;
+                      const maxTrans = Math.min(4, beats / 2);
+                      const transition = Number.isFinite(step.transition) ? Math.min(maxTrans, Math.max(0, step.transition)) : 0.5;
+                      void perform(() => onPreview({
+                        name: draft.name || t('Step {n}', { n: index + 1 }),
+                        bpm,
+                        loop: false,
+                        steps: [{ motionId: step.motionId, beats, transition }],
+                      }, undefined, syncMusic));
+                    }}
+                  >
+                    <Play size={14} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="desktop-icon-btn"
+                    aria-label={t('Move Up')}
+                    title={t('Move Up')}
+                    disabled={index === 0}
+                    onClick={() => reorder(index, -1)}
+                  >
+                    <ArrowUp size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="desktop-icon-btn"
+                    aria-label={t('Move Down')}
+                    title={t('Move Down')}
+                    disabled={index === draft.steps.length - 1}
+                    onClick={() => reorder(index, 1)}
+                  >
+                    <ArrowDown size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="desktop-icon-btn desktop-icon-danger"
+                    aria-label={t('Remove Step')}
+                    title={t('Remove Step')}
+                    disabled={draft.steps.length === 1}
+                    onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-              <label className="settings-field">
-                <span>{t('Beats')}</span>
-                <input type="number" required min={1} max={32} value={Number.isNaN(step.beats) ? '' : step.beats}
-                  onChange={(event) => stepChange(index, { beats: event.target.valueAsNumber })} />
-              </label>
-              <label className="settings-field">
-                <span>{t('Blend Beats')}</span>
-                <input type="number" required min={0} max={Math.min(4, (step.beats || 1) / 2)} step={0.25}
-                  value={Number.isNaN(step.transition) ? '' : step.transition}
-                  onChange={(event) => stepChange(index, { transition: event.target.valueAsNumber })} />
-              </label>
-            </div>
-            <div className="settings-actions">
-              <button
-                type="button"
-                className="desktop-secondary"
-                disabled={busy}
-                onClick={() => {
-                  const bpm = Number.isFinite(draft.bpm) ? Math.min(240, Math.max(45, Math.round(draft.bpm))) : 120;
-                  const beats = Number.isFinite(step.beats) ? Math.min(32, Math.max(1, Math.round(step.beats))) : 4;
-                  const maxTrans = Math.min(4, beats / 2);
-                  const transition = Number.isFinite(step.transition) ? Math.min(maxTrans, Math.max(0, step.transition)) : 0.5;
-                  void perform(() => onPreview({
-                    name: draft.name || t('Step {n}', { n: index + 1 }),
-                    bpm,
-                    loop: false,
-                    steps: [{ motionId: step.motionId, beats, transition }],
-                  }, undefined, syncMusic));
-                }}
-              >
-                <Play size={13} aria-hidden="true" /> {t('Preview Step')}
-              </button>
-              <button type="button" className="desktop-secondary" disabled={index === 0} onClick={() => reorder(index, -1)}>{t('Move Up')}</button>
-              <button type="button" className="desktop-secondary" disabled={index === draft.steps.length - 1} onClick={() => reorder(index, 1)}>{t('Move Down')}</button>
-              <button type="button" className="desktop-secondary" disabled={draft.steps.length === 1}
-                onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })}>{t('Remove Step')}</button>
-            </div>
-          </fieldset>
-        ))}
+              <div className="choreography-step-timing">
+                <label className="settings-field">
+                  <span>{t('Beats')}</span>
+                  <input type="number" required min={1} max={32} value={Number.isNaN(step.beats) ? '' : step.beats}
+                    onChange={(event) => stepChange(index, { beats: event.target.valueAsNumber })} />
+                </label>
+                <label className="settings-field">
+                  <span>{t('Blend Beats')}</span>
+                  <input type="number" required min={0} max={Math.min(4, (step.beats || 1) / 2)} step={0.25}
+                    value={Number.isNaN(step.transition) ? '' : step.transition}
+                    onChange={(event) => stepChange(index, { transition: event.target.valueAsNumber })} />
+                </label>
+              </div>
+            </fieldset>
+          ))}
+        </div>
         <div className="settings-actions">
-          <button type="button" className="desktop-secondary" disabled={draft.steps.length >= MAX_SEQUENCE_STEPS}
+          <button type="button" className="desktop-secondary" disabled={busy || draft.steps.length >= MAX_SEQUENCE_STEPS}
             onClick={() => setDraft({ ...draft, steps: [...draft.steps, newStep()] })}>{t('Add Step')}</button>
           <button type="button" className="desktop-secondary" disabled={busy}
             onClick={() => {
@@ -388,8 +451,24 @@ export function DanceLibrary({ data, error, bones, concertId, onConcertChange, o
               };
               void perform(() => onPreview(sanitized, undefined, syncMusic));
             }}>{t('Preview Routine')}</button>
-          <button type="submit" className="desktop-primary" disabled={!data || busy}>{t('Save Routine')}</button>
-          {draft.id && <button type="button" className="desktop-secondary" onClick={() => setDraft(newDraft())}>{t('New Routine')}</button>}
+          <button type="submit" className="desktop-primary" disabled={!data || busy}>
+            {t(draft.id ? 'Save Changes' : 'Save Routine')}
+          </button>
+          {originalDraft !== EMPTY_DRAFT && (
+            <button type="button" className="desktop-secondary" disabled={busy || draft === originalDraft} onClick={() => {
+              startDraft(originalDraft);
+              setStatus('');
+              onStop();
+              routineName.current?.focus();
+            }}>{t('Restore Original')}</button>
+          )}
+          {draft !== EMPTY_DRAFT && (
+            <button type="button" className="desktop-secondary" disabled={busy} onClick={() => {
+              clearDraft();
+              setStatus('');
+              routineName.current?.focus();
+            }}>{t(draft.id ? 'Cancel Editing' : 'Clear Draft')}</button>
+          )}
         </div>
       </form>
       <p className="skill-status" role="status">{status || error}</p>

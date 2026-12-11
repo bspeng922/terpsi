@@ -268,6 +268,25 @@ test('prepared GLB shows a static model without inventing a skeleton and applies
   }
 });
 
+test('the prepared rig keeps the loaded resources live until it is disposed', async () => {
+  const rig = await loadExternalAvatarSource({ name: 'rig.glb', bytes: avatarFixture(true) }, false);
+  const mesh = rig.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+  const geometryDisposed = { count: 0 };
+  const materialDisposed = { count: 0 };
+  try {
+    assert.ok(mesh && !Array.isArray(mesh.material));
+    mesh.geometry.addEventListener('dispose', () => { geometryDisposed.count++; });
+    mesh.material.addEventListener('dispose', () => { materialDisposed.count++; });
+    assert.ok(mesh.geometry.getAttribute('position').count > 0);
+    assert.equal(geometryDisposed.count, 0);
+    assert.equal(materialDisposed.count, 0);
+  } finally {
+    rig.dispose();
+  }
+  assert.equal(geometryDisposed.count, 1);
+  assert.equal(materialDisposed.count, 1);
+});
+
 test('quarter turns reuse a mounted GLB and keep screen-side motion bindings', async () => {
   const rig = await loadExternalAvatarSource({ name: 'rig.glb', bytes: avatarFixture(true) }, false);
   try {

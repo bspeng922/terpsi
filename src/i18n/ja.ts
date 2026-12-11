@@ -215,7 +215,11 @@ export const JA_BUNDLE: LocaleBundle = {
     'Add Step': 'ステップ追加',
     'Preview Routine': '振付プレビュー',
     'Save Routine': '振付を保存',
-    'New Routine': '新規振付',
+    'Save Changes': '変更を保存',
+    'Editing "{name}"': '「{name}」を編集中',
+    'Restore Original': '元の振付に戻す',
+    'Cancel Editing': '編集をキャンセル',
+    'Clear Draft': '下書きをクリア',
     'Preview Clip': 'クリップ再生',
     'Save to Library': 'ライブラリに追加',
 

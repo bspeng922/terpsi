@@ -622,11 +622,15 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
   }));
   const vrmSupport = loadVrm ? await import('@pixiv/three-vrm') : undefined;
   if (vrmSupport) loader.register((parser) => new vrmSupport.VRMLoaderPlugin(parser));
-  const gltf = 'url' in source ? await loader.loadAsync(source.url) : await loader.parseAsync(modelBuffer(source.bytes), '');
+  // The mounted rig needs the scenes for disposal, not the GLTF result. That
+  // result also retains the parser's binary GLB and temporary buffer views.
+  const { scene, scenes, userData, animations } = 'url' in source
+    ? await loader.loadAsync(source.url)
+    : await loader.parseAsync(modelBuffer(source.bytes), '');
+  const vrm = userData?.vrm as VRM | undefined;
 
   try {
-    const vrm = gltf.userData.vrm as VRM | undefined;
-    const modelScene = vrm ? vrm.scene : gltf.scene;
+    const modelScene = vrm ? vrm.scene : scene;
     if (!modelScene) throw new AvatarPreparationError(translateText('The model has no visible scene.'));
     if (vrm) vrmSupport?.VRMUtils.rotateVRM0(vrm);
     const { skeletons, height } = normalizeModelScene(modelScene, imported && !vrm);
@@ -643,8 +647,8 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
       facing.rotation.y = -turns * Math.PI / 2;
       return prepareOrientation(root, modelScene, skeletons, boneIndexes, height, vrm);
     });
-    const embeddedMotion = imported && !vrm && gltf.animations?.length
-      ? createEmbeddedAnimationController(modelScene, gltf.animations, skeletons)
+    const embeddedMotion = imported && !vrm && animations?.length
+      ? createEmbeddedAnimationController(modelScene, animations, skeletons)
       : undefined;
     const avatar: PreparedAvatar = {
       kind: vrm ? 'vrm' : 'glb',
@@ -669,13 +673,13 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
       },
       dispose: () => {
         embeddedMotion?.dispose();
-        disposeModel(gltf.scenes, vrm);
+        disposeModel(scenes, vrm);
       },
     };
     avatar.setQuarterTurns(imported ? source.quarterTurns ?? 0 : 0);
     return avatar;
   } catch (error) {
-    disposeModel(gltf.scenes, gltf.userData?.vrm as VRM | undefined);
+    disposeModel(scenes, vrm);
     throw error;
   }
 }
