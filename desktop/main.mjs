@@ -7,7 +7,7 @@
  *   atomic storage/encryption to `storage-io.mjs`, and companion/AI/MCP/audio to domain modules.
  *   Side effects: Creates BrowserWindows, Tray, global shortcut, IPC handlers, and native sidecar.
  */
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, shell, systemPreferences, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, shell, systemPreferences, Tray } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -23,6 +23,7 @@ import { registerMicrophonePermissions } from './microphone-permissions.mjs';
 import { BASE_STAGE_HEIGHT, BUBBLE_BAND, clampPetScale, fitPetScale } from './pet-layout.mjs';
 import { protectKey, readJson, saveJson, unprotectKey } from './storage-io.mjs';
 import { createSystemAudioCapture } from './system-audio.mjs';
+import { openUpdateDialog } from './update-dialog.mjs';
 import { createUpdateClient, prepareMacUpdate } from './update-install.mjs';
 import { createUpdater } from './updater.mjs';
 import { registerWakeService } from './wake-service.mjs';
@@ -46,7 +47,7 @@ const state = {
   pet: null, panel: null, tray: null, vite: null,
   rendererUrl: '', desktopFile: '', desktop: {}, settings: EMPTY_SETTINGS,
   awake: true, interactive: false, ready: false, entrancePlayed: false,
-  updater: null, updateBusy: false, updateSaved: null, preparingUpdate: false,
+  updater: null, updateBusy: false, updateSaved: null, updateDialog: null, preparingUpdate: false,
   quitting: false, suspended: false, pendingShowPanel: false,
   exitTimer: undefined, drag: null, previousPoint: null, idleCursor: null, mouseTimer: undefined,
   positionTimer: undefined, previousEdgeState: null, shortcutRegistered: false,
@@ -451,13 +452,31 @@ function animateQuit() {
 }
 
 async function promptUpdate(version) {
+  if (state.updateDialog) {
+    state.updateDialog.focus();
+    return state.updateDialog.promise;
+  }
   const labels = desktopMenuLabels(state.locale, state);
-  const options = {
-    type: 'info', title: 'Terpsi', message: labels.updateReady(version), detail: labels.updateDetail(app.getVersion()),
-    buttons: [labels.installUpdate, labels.later], defaultId: 1, cancelId: 1, noLink: true,
-  };
-  const result = state.panel?.isVisible() ? await dialog.showMessageBox(state.panel, options) : await dialog.showMessageBox(options);
-  return result.response === 0;
+  const tag = String(version).startsWith('v') ? version : `v${version}`;
+  const controller = openUpdateDialog({
+    BrowserWindow,
+    screen,
+    parent: state.panel,
+    anchorBounds: state.pet && !state.pet.isDestroyed() ? state.pet.getBounds() : undefined,
+    iconPath: path.join(iconDirectory(), 'icon.svg'),
+    icon: loadIcon('icon.png') ?? undefined,
+    locale: state.locale,
+    currentVersion: app.getVersion(),
+    nextVersion: version,
+    labels,
+    onOpenNotes: () => void shell.openExternal(`https://github.com/bspeng922/terpsi/releases/tag/${encodeURIComponent(tag)}`),
+  });
+  state.updateDialog = controller;
+  try {
+    return await controller.promise;
+  } finally {
+    if (state.updateDialog === controller) state.updateDialog = null;
+  }
 }
 
 async function installUpdate(target, active) {
@@ -518,7 +537,10 @@ function registerUpdates(userDir) {
   }
   handle('update:status', () => state.updater?.getStatus() ?? { phase: 'unavailable' });
   handle('update:check', () => { void state.updater?.check(); });
-  handle('update:review', () => state.updater?.review(true));
+  handle('update:review', () => {
+    if (state.updateDialog) { state.updateDialog.focus(); return; }
+    return state.updater?.review(true);
+  });
   handle('update:releases', () => shell.openExternal('https://github.com/bspeng922/terpsi/releases/latest'));
   listen('update:prepared', saved => state.updateSaved?.(saved === true));
   listen('update:busy', busy => {
@@ -708,6 +730,9 @@ async function start() {
   state.companion = registerCompanionFeatures({
     userDir, ai, canChat: () => Boolean(state.settings.defaults.chat),
     handle, listen, send, owner: () => (state.panel?.isVisible() ? state.panel : state.pet), moveFile,
+    getLocale: () => state.locale,
+    iconPath: path.join(iconDirectory(), 'icon.svg'),
+    icon: loadIcon('icon.png') ?? undefined,
   });
 
   handle('mcp:probe', (target) => probeMcp(target, {
@@ -861,6 +886,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('activate', () => showControl('persona'));
   app.on('before-quit', (event) => {
     state.updater?.dispose();
+    state.updateDialog?.close();
     if (!state.quitting && state.ready && state.pet && !state.pet.isDestroyed() && !state.pet.webContents.isCrashed()) {
       event.preventDefault();
       if (!state.exitTimer) animateQuit();

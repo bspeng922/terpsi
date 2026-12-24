@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { dialog, shell } from 'electron';
+import { BrowserWindow, dialog, screen, shell } from 'electron';
 import { readAgentSkillPackage } from './agent-skill-package.mjs';
 import { createAgentSkillStore } from './agent-skill-store.mjs';
 import { createCompanionChat } from './companion-chat.mjs';
@@ -9,12 +9,14 @@ import { openCompanionDatabase } from './companion-db.mjs';
 import { createCompanionMemory } from './companion-memory.mjs';
 import { createCompanionOrganizer } from './companion-organizer.mjs';
 import { createChatterStore } from './chatter-store.mjs';
+import { desktopMenuLabels } from './desktop-i18n.mjs';
 import { createFileSkill, safeMoveFile } from './file-skill.mjs';
+import { openGlassDialog } from './glass-dialog.mjs';
 import { createMcpTrustRegistry } from './mcp-trust.mjs';
 import { BUILTIN_MOTION_IDS, PRESET_ACTION_IDS } from './motion-format.mjs';
 import { createMotionStore } from './motion-store.mjs';
 
-export function registerCompanionFeatures({ userDir, ai, canChat, handle, listen, send, owner, moveFile }) {
+export function registerCompanionFeatures({ userDir, ai, canChat, handle, listen, send, owner, moveFile, getLocale, iconPath, icon }) {
   const database = openCompanionDatabase(path.join(userDir, 'companion.sqlite3'));
   database.exec('CREATE TABLE IF NOT EXISTS file_skill_grant (id INTEGER PRIMARY KEY CHECK (id=1), grant_json TEXT)');
   const writeGrant = database.prepare('INSERT OR REPLACE INTO file_skill_grant VALUES (1, ?)');
@@ -31,17 +33,27 @@ export function registerCompanionFeatures({ userDir, ai, canChat, handle, listen
     async confirm({ command, args }) {
       const parent = owner?.();
       const cmdLine = [command, ...args].join(' ').slice(0, 260);
-      const { response } = await dialog.showMessageBox(parent ?? undefined, {
-        type: 'warning',
-        buttons: ['允许并记住', '取消'],
-        defaultId: 1,
-        cancelId: 1,
-        noLink: true,
-        title: '本地 Stdio MCP 启动授权',
-        message: 'Terpsi 请求启动以下本地外部程序作为 MCP 服务：',
-        detail: `${cmdLine}\n\n仅在你明确信任该命令来源时允许执行。`,
+      const labels = desktopMenuLabels(getLocale?.(), {});
+      const controller = openGlassDialog({
+        BrowserWindow,
+        screen,
+        parent,
+        iconPath,
+        icon,
+        locale: getLocale?.(),
+        height: 344,
+        tone: 'warning',
+        badge: labels.mcpConfirmBadge,
+        title: labels.mcpConfirmTitle,
+        detail: labels.mcpConfirmDetail,
+        codeBlock: cmdLine,
+        statusNote: { text: labels.mcpConfirmCaution, tone: 'caution' },
+        confirmLabel: labels.mcpConfirmAllow,
+        cancelLabel: labels.mcpConfirmCancel,
+        closeLabel: labels.close,
+        confirmIcon: 'shield',
       });
-      return response === 0;
+      return controller.promise;
     },
   });
   let chat;

@@ -51,8 +51,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Test updater
-        run: node --test desktop/updater.test.mjs
+      - name: Test updater and UI contracts
+        run: node --test desktop/updater.test.mjs desktop/update-dialog.test.mjs tools/ui-contracts.test.mjs
 
       - name: Build installer
         run: ${{ matrix.command }}

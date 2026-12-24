@@ -328,10 +328,13 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 7.5px 10px;
+  padding: 7px 10px;
+  border: 0;
   border-radius: 10px;
+  background: transparent;
   color: var(--glass-text);
   font-size: 12.5px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background 110ms ease, color 110ms ease;
@@ -345,6 +348,7 @@
 .styled-select-option.is-active {
   background: var(--glass-selected);
   color: var(--glass-accent-deep);
+  font-weight: 600;
 }
 
 .styled-select-option-main {
@@ -402,8 +406,8 @@
 .model-picker-search {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 10px;
+  gap: 6px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--glass-divider);
   background: var(--glass-solid);
 }
