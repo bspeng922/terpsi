@@ -95,7 +95,7 @@ const LEGACY_AVATARS: Record<ProceduralAvatarId, BuiltInAvatarId> = {
 const LEGACY_AVATAR_IDS = Object.keys(LEGACY_AVATARS) as ProceduralAvatarId[];
 const BACKDROP_IDS = BACKDROPS.map(({ id }) => id);
 const PERSONA_IDS: readonly PersonaId[] = ['muse', 'assistant', 'tsundere', 'energetic', 'chill', 'custom'];
-const PANEL_TABS: readonly PanelTab[] = ['persona', 'appearance', 'motions', 'music', 'mcp', 'ai', 'memory', 'security'];
+const PANEL_TABS: readonly PanelTab[] = ['persona', 'appearance', 'motions', 'music', 'mcp', 'ai', 'memory', 'security', 'about'];
 const TRANSPORTS: readonly McpServerConfig['transport'][] = ['builtin', 'http', 'stdio'];
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -364,12 +364,14 @@ export function loadPreferences(storage: StorageLike | undefined = getLocalStora
   }
 }
 
-export function savePreferences(preferences: Preferences, storage: StorageLike | undefined = getLocalStorage()): void {
-  if (!storage) return;
+export function savePreferences(preferences: Preferences, storage: StorageLike | undefined = getLocalStorage()): boolean {
+  if (!storage) return false;
   try {
     storage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(sanitizePreferences(preferences)));
+    return true;
   } catch {
     // Storage can be unavailable (private mode, quota); preferences stay in memory.
+    return false;
   }
 }
 

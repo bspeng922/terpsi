@@ -173,7 +173,8 @@ def restore_bind_pose(g: dict, bin_data: bytes) -> None:
             nodes[i].pop('matrix', None)
             nodes[i]['translation'] = t
             nodes[i]['rotation'] = r
-            if any(abs(v - 1.0) > 1e-4 for v in s):
+            # Preserve small scale corrections on long centimeter-scale feather chains.
+            if any(abs(v - 1.0) > 1e-7 for v in s):
                 nodes[i]['scale'] = s
             else:
                 nodes[i].pop('scale', None)
@@ -247,6 +248,21 @@ def optimize_glb(
         g['materials'] = new_mats
         g['extensionsUsed'] = ['KHR_materials_unlit']
         g.pop('extensionsRequired', None)
+
+        # Unlit materials only sample the base color UV set. Keep normals for
+        # tools that inspect the mesh, but drop tangents and unused UV layers.
+        for mesh in g['meshes']:
+            for prim in mesh['primitives']:
+                if 'material' not in prim:
+                    continue
+                pbr = new_mats[prim['material']]['pbrMetallicRoughness']
+                uv = pbr.get('baseColorTexture', {}).get('texCoord', 0)
+                attrs = prim['attributes']
+                if not any('TANGENT' in target for target in prim.get('targets', [])):
+                    attrs.pop('TANGENT', None)
+                for key in list(attrs):
+                    if key.startswith('TEXCOORD_') and key != f'TEXCOORD_{uv}':
+                        del attrs[key]
 
     # Collect referenced textures -> images
     used_tex_indices: Set[int] = set()

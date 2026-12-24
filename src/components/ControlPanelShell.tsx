@@ -10,6 +10,7 @@ import {
   Bot,
   BookOpen,
   Footprints,
+  Info,
   ListMusic,
   Moon,
   Music,
@@ -45,6 +46,7 @@ import { SkillLibraryTab, type SkillLibraryTabProps } from './SkillLibraryTab';
 import { ChatterSection } from './settings/ChatterSection';
 import { DanceLibrary, type DanceLibraryProps } from './DanceLibrary';
 import { MusicTab, type MusicTelemetry } from './MusicTab';
+import { AboutSection } from './settings/AboutSection';
 import { AppearanceSettingsSection } from './settings/AppearanceSettingsSection';
 import { BehaviorMemoryCard } from './settings/BehaviorMemoryCard';
 import { PersonaSettingsSection } from './settings/PersonaSettingsSection';
@@ -78,7 +80,8 @@ const MENU_GROUPS: ReadonlyArray<{ title: string; items: ReadonlyArray<MenuItem>
   {
     title: 'System & Privacy',
     items: [
-      { id: 'security', label: 'Privacy & Data', subtitle: 'Tool approval safety, session cleanup, and app info', icon: ShieldCheck },
+      { id: 'security', label: 'Privacy & Data', subtitle: 'Tool approval safety and local session cleanup', icon: ShieldCheck },
+      { id: 'about', label: 'About', subtitle: 'Version details, platform info, and software updates', icon: Info },
     ],
   },
 ];
@@ -481,6 +484,11 @@ export function ControlPanelShell(props: ControlPanelShellProps) {
                 messageCount={messageCount}
                 onClearChat={onClearChat}
                 onResetPreferences={onResetPreferences}
+              />
+            )}
+
+            {activeSection === 'about' && (
+              <AboutSection
                 chatShortcut={chatShortcut}
                 appVersion={appVersion}
                 platform={platform}

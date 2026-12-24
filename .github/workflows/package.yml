@@ -3,6 +3,7 @@ name: Package desktop app
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 permissions:
@@ -19,11 +20,20 @@ jobs:
           - runner: windows-2022
             artifact: Terpsi-Windows-x64
             command: npm.cmd run package:win -- --publish never
-            installer: release/Terpsi-Setup-*-x64.exe
+            platform: win32
+            files: |
+              release/Terpsi-Setup-*-x64.exe
+              release/Terpsi-Setup-*-x64.exe.blockmap
+              release/latest.yml
           - runner: macos-15
             artifact: Terpsi-macOS-arm64
             command: npm run package:mac -- --arm64 --publish never
-            installer: release/Terpsi-*-mac-arm64.dmg
+            platform: darwin
+            files: |
+              release/Terpsi-*-mac-arm64.dmg
+              release/Terpsi-*-mac-arm64.zip
+              release/Terpsi-*-mac-arm64.zip.blockmap
+              release/latest-mac.yml
 
     steps:
       - uses: actions/checkout@v6
@@ -41,13 +51,51 @@ jobs:
 
       - run: npm ci
 
+      - name: Test updater
+        run: node --test desktop/updater.test.mjs
+
       - name: Build installer
         run: ${{ matrix.command }}
+
+      - name: Verify macOS update bundle
+        if: runner.os == 'macOS'
+        run: |
+          ditto -x -k release/Terpsi-*-mac-arm64.zip "$RUNNER_TEMP/terpsi-zip"
+          codesign --verify --deep --strict "$RUNNER_TEMP/terpsi-zip/Terpsi.app"
+          helper="$RUNNER_TEMP/terpsi-zip/Terpsi.app/Contents/Resources/terpsi-update"
+          # Staging must succeed. EOF instead of an install command cancels the swap.
+          "$helper" release/Terpsi-*-mac-arm64.zip "$(node -p 'require("./package.json").version')" </dev/null > "$RUNNER_TEMP/staged"
+          test "$(od -An -tu1 "$RUNNER_TEMP/staged" | tr -d ' ')" = 1
+
+      - name: Validate update files
+        run: node tools/verify-release.mjs ${{ matrix.platform }}
+        env:
+          TERPSI_UPDATE_PRIVATE_KEY: ${{ github.ref_type == 'tag' && secrets.TERPSI_UPDATE_PRIVATE_KEY || '' }}
 
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.installer }}
+          path: ${{ matrix.files }}
           if-no-files-found: error
           compression-level: 0
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Terpsi-*
+          merge-multiple: true
+          path: installers
+      - name: Publish verified installers together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag --generate-notes
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

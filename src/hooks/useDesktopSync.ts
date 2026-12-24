@@ -143,6 +143,10 @@ export function useDesktopSync(options: UseDesktopSyncOptions): void {
 
   const specialGreetingCheckedRef = useRef(false);
 
+  useEffect(() => {
+    bridge.setUpdateBusy(inVoiceCall || hasPendingTool || isSendingChat);
+  }, [bridge, inVoiceCall, hasPendingTool, isSendingChat]);
+
   useEffect(() => bridge.onExitRequested(() => {
     cancelMicrophone();
     musicEngine.sleep();

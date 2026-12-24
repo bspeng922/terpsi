@@ -15,7 +15,7 @@ import type { ChatterCategory } from './engine/chatter/types';
 import type { DanceSequence, MotionContent, MotionEntry, MotionImport, MotionLibrary, SequenceDraft } from './types/motions';
 import type { AppLocale } from './i18n/types';
 
-export type PanelTab = 'persona' | 'appearance' | 'motions' | 'music' | 'mcp' | 'ai' | 'memory' | 'security' | 'avatar';
+export type PanelTab = 'persona' | 'appearance' | 'motions' | 'music' | 'mcp' | 'ai' | 'memory' | 'security' | 'about' | 'avatar';
 export type SettingsSection = PanelTab;
 export type BubblePlacement = 'top' | 'bottom';
 export type ModelSlot = 'chat' | 'image' | 'speech' | 'transcribe' | 'realtime';
@@ -192,7 +192,20 @@ export type DesktopCursor = { x: number; y: number; overPanel: boolean } | null;
 export type SystemAudioStatus = 'idle' | 'starting' | 'ready' | 'waiting' | 'unavailable';
 export type LoginItemStatus = 'unavailable' | 'disabled' | 'enabled' | 'requires-approval';
 
+export type UpdateStatus =
+  | { phase: 'unavailable' | 'idle' | 'current' | 'checking' }
+  | { phase: 'downloading'; version: string; percent: number }
+  | { phase: 'verifying' | 'ready' | 'installing'; version: string }
+  | { phase: 'error'; reason: 'install' | 'disk' | 'invalid' | 'permissions' | 'check' | 'save' };
+
 export interface DesktopBridge {
+  getUpdateStatus(): Promise<UpdateStatus>;
+  onUpdateStatus(callback: (status: UpdateStatus) => void): () => void;
+  checkForUpdates(): Promise<void>;
+  reviewUpdate(): Promise<void>;
+  openReleases(): Promise<void>;
+  setUpdateBusy(busy: boolean): void;
+  onPrepareUpdate(callback: () => boolean): () => void;
   supportsSystemAudio: boolean;
   getSystemIdleSeconds(): Promise<number>;
   getLoginItemStatus(): Promise<LoginItemStatus>;

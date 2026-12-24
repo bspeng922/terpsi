@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { createGlbFacePose } from './avatarFace';
+import { prepareAvatarTextures } from './avatarTextures';
 import { createRigRetargeter, loadExternalAvatarSource } from './externalAvatar';
 import { ACTION_POSES, type PoseTargets } from './presetActions';
+import { createGlbSpringPhysics } from './springPhysics';
 
 function makeDefaultPose(): PoseTargets {
   return {
@@ -507,5 +510,171 @@ test('UE4/UE5 Mannequin and MMD Japanese GLB skeletons bind full humanoid chains
     assert.equal(mmdRig.handRig?.fingerCount, 6);
   } finally {
     mmdRig.dispose();
+  }
+});
+
+test('Blender .L/.R VRM-named GLB skeletons bind full leg chains, foot IK, spring chains, and facial bones', async () => {
+  const blenderGlb = buildNamedSkeletonGlb({
+    hips: 'Hips', spine: 'Spine', chest: 'Chest', upperChest: 'UpperChest', neck: 'Neck', head: 'Head',
+    lShoulder: 'Shoulder.L', rShoulder: 'Shoulder.R', lArm: 'UpperArm.L', rArm: 'UpperArm.R',
+    lForearm: 'LowerArm.L', rForearm: 'LowerArm.R', lHand: 'Hand.L', rHand: 'Hand.R',
+    lFinger1: 'Index.01.L', lFinger2: 'Index.02.L', lFinger3: 'Index.03.L',
+    lLeg: 'UpperLeg.L', rLeg: 'UpperLeg.R', lKnee: 'LowerLeg.L', rKnee: 'LowerLeg.R',
+    lFoot: 'Foot.L', rFoot: 'Foot.R', lToe: 'Toe.L', rToe: 'Toe.R',
+  });
+  const rig = await loadExternalAvatarSource({ name: 'blender_rig.glb', bytes: blenderGlb }, false);
+  try {
+    assert.equal(rig.motionSupport, 'full');
+    assert.equal(rig.leftUpperLeg.userData.name ?? rig.leftUpperLeg.name, 'UpperLeg.L');
+    assert.equal(rig.rightUpperLeg.userData.name ?? rig.rightUpperLeg.name, 'UpperLeg.R');
+    assert.equal(rig.leftLowerLeg.userData.name ?? rig.leftLowerLeg.name, 'LowerLeg.L');
+    assert.equal(rig.rightLowerLeg.userData.name ?? rig.rightLowerLeg.name, 'LowerLeg.R');
+    assert.ok(rig.footIk, 'footIk must be enabled for Blender UpperLeg/LowerLeg rigs');
+    assert.ok(rig.motionRig?.bones.includes('leftUpperLeg') && rig.motionRig?.bones.includes('rightLowerLeg'));
+  } finally {
+    rig.dispose();
+  }
+});
+
+test('spring physics ignores single-bone human ears while keeping animal ear chains, beards, locks, and floppy caps', () => {
+  const root = new THREE.Group();
+  const hips = new THREE.Bone();
+  hips.name = 'Hips';
+  const head = new THREE.Bone();
+  head.name = 'Head';
+  head.position.set(0, 1.3, 0);
+  hips.add(head);
+  root.add(hips);
+
+  const rigidEar = new THREE.Bone();
+  rigidEar.name = 'Ear.L';
+  rigidEar.position.set(0.15, 0, 0);
+  head.add(rigidEar);
+
+  const catEar1 = new THREE.Bone();
+  catEar1.name = 'Ear.01.R';
+  catEar1.position.set(-0.08, 0.14, 0);
+  const catEar2 = new THREE.Bone();
+  catEar2.name = 'Ear.02.R';
+  catEar2.position.set(-0.03, 0.08, 0);
+  catEar1.add(catEar2);
+  head.add(catEar1);
+
+  const beard = new THREE.Bone();
+  beard.name = 'Beard.Centre.01';
+  beard.position.set(0, -0.1, 0.12);
+  const beard2 = new THREE.Bone();
+  beard2.name = 'Beard.Centre.02';
+  beard2.position.set(0, -0.08, 0.01);
+  beard.add(beard2);
+  head.add(beard);
+
+  const cap1 = new THREE.Bone();
+  cap1.name = 'Cap.01';
+  cap1.position.set(0, 0.15, 0);
+  const cap2 = new THREE.Bone();
+  cap2.name = 'Cap.02';
+  cap2.position.set(0, 0.1, -0.06);
+  cap1.add(cap2);
+  head.add(cap1);
+
+  const skeleton = new THREE.Skeleton([hips, head, rigidEar, catEar1, catEar2, beard, beard2, cap1, cap2]);
+  const exclude = new Set<THREE.Object3D>([hips, head]);
+  const spring = createGlbSpringPhysics({ root, skeletons: new Set([skeleton]), exclude, head, hips, height: 1.62 });
+  assert.ok(spring);
+  // Expect 3 chains: catEar1->catEar2, beard->beard2, cap2 (rigidEar and cap1 excluded)
+  assert.equal(spring.chainCount, 3);
+});
+
+test('GLB face pose drives Blender Lid/Brow/LipCorner/Jaw bones', () => {
+  const head = new THREE.Bone();
+  const eyeL = new THREE.Bone(); eyeL.position.set(0.05, 0, 0.1); head.add(eyeL);
+  const eyeR = new THREE.Bone(); eyeR.position.set(-0.05, 0, 0.1); head.add(eyeR);
+  const lidUpperL = new THREE.Bone(); lidUpperL.position.set(0.05, 0, 0.1); head.add(lidUpperL);
+  const browInnerL = new THREE.Bone(); browInnerL.position.set(0.04, 0.04, 0.1); head.add(browInnerL);
+  const lipCornerL = new THREE.Bone(); lipCornerL.position.set(0.03, -0.05, 0.1); head.add(lipCornerL);
+  const jaw = new THREE.Bone(); jaw.position.set(0, -0.06, 0.06); head.add(jaw);
+  head.updateMatrixWorld(true);
+
+  const restLid = lidUpperL.quaternion.clone();
+  const restJaw = jaw.quaternion.clone();
+  const restBrowY = browInnerL.position.y;
+  const restLipY = lipCornerL.position.y;
+
+  const map = new Map<string, THREE.Object3D>([
+    ['eyel', eyeL], ['eyer', eyeR],
+    ['lidupperl', lidUpperL],
+    ['browinnerl', browInnerL],
+    ['lipcornerl', lipCornerL],
+    ['jaw', jaw],
+  ]);
+  const applyFace = createGlbFacePose(map);
+  assert.ok(applyFace);
+  applyFace('excited', true, 0, 0, 0.05);
+  assert.ok(lidUpperL.quaternion.angleTo(restLid) > 0.05, 'upper eyelid must pivot on blink');
+  assert.ok(jaw.quaternion.angleTo(restJaw) > 0.02, 'jaw must pivot open when excited');
+  assert.ok(browInnerL.position.y > restBrowY + 0.001, 'brow must lift when excited');
+
+  applyFace('happy', false, 0, 0, 0.05);
+  assert.ok(lipCornerL.position.y > restLipY + 0.0005, 'lip corner must lift on smile');
+});
+
+test('uploaded textures recover from their original bytes and release pending images on avatar change', async () => {
+  class Bitmap {
+    width = 256;
+    close() { this.width = 0; }
+  }
+  const globals = globalThis as Record<string, unknown>;
+  const { ImageBitmap, createImageBitmap } = globals;
+  const original = new Bitmap();
+  const shared = new Bitmap();
+  const texture = new THREE.Texture(original);
+  const sharedA = new THREE.Texture(shared);
+  const sharedB = new THREE.Texture(shared);
+  const decoded: Bitmap[] = [];
+  const bytes = new Uint8Array([12, 34, 56]);
+  globals.ImageBitmap = Bitmap;
+  globals.createImageBitmap = async (blob: Blob, options: ImageBitmapOptions) => {
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), bytes);
+    assert.deepEqual(options, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const bitmap = new Bitmap();
+    decoded.push(bitmap);
+    return bitmap;
+  };
+  try {
+    const parser = {
+      associations: new Map([texture, sharedA, sharedB].map((item) => [item, { textures: 0 }])),
+      json: { images: [{ bufferView: 3, mimeType: 'image/png' }], textures: [{ source: 0 }] },
+      getDependency: async (type: string, index: number) => {
+        assert.equal(type, 'bufferView');
+        assert.equal(index, 3);
+        return bytes.buffer;
+      },
+    };
+    const recovery = await prepareAvatarTextures(parser as unknown as Parameters<typeof prepareAvatarTextures>[0]);
+    assert.ok(recovery);
+    assert.equal(sharedA.onUpdate, null);
+    assert.equal(sharedB.onUpdate, null);
+    assert.equal(original.width, 256);
+    texture.onUpdate?.(texture);
+    assert.equal(original.width, 0);
+    const version = texture.version;
+    await Promise.all([recovery.restore(), recovery.restore()]);
+    assert.equal(decoded.length, 1);
+    assert.equal(texture.image, decoded[0]);
+    assert.ok(texture.version > version);
+    texture.onUpdate?.(texture);
+    const pending = recovery.restore();
+    recovery.dispose();
+    await pending;
+    assert.equal(decoded.length, 2);
+    assert.equal(decoded[1].width, 0);
+    assert.equal(texture.onUpdate, null);
+    assert.equal(shared.width, 256);
+  } finally {
+    if (ImageBitmap === undefined) delete globals.ImageBitmap;
+    else globals.ImageBitmap = ImageBitmap;
+    if (createImageBitmap === undefined) delete globals.createImageBitmap;
+    else globals.createImageBitmap = createImageBitmap;
   }
 });

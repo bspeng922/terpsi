@@ -1,12 +1,18 @@
 /**
- * SecuritySettingsSection — Tool approval, local data management, and app metadata.
+ * SecuritySettingsSection — Tool approval safety and local data management.
  *
  * CALLING SPEC:
- *   <SecuritySettingsSection ...props />
+ *   <SecuritySettingsSection
+ *     safetyMode={boolean}
+ *     onToggleSafetyMode={() => void}
+ *     messageCount={number}
+ *     onClearChat={() => void}
+ *     onResetPreferences={() => void}
+ *   />
  *   Side effects: Triggers preference reset or chat clearing through props callbacks.
  */
 import { useEffect, useState } from 'react';
-import { Info, KeyRound, Monitor, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
+import { KeyRound, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { ToggleSwitchRow } from './AppearanceSettingsSection';
 
@@ -16,9 +22,6 @@ interface SecuritySettingsSectionProps {
   messageCount: number;
   onClearChat: () => void;
   onResetPreferences: () => void;
-  chatShortcut: string | null;
-  appVersion: string | null;
-  platform: string | null;
 }
 
 export function SecuritySettingsSection({
@@ -27,9 +30,6 @@ export function SecuritySettingsSection({
   messageCount,
   onClearChat,
   onResetPreferences,
-  chatShortcut,
-  appVersion,
-  platform,
 }: SecuritySettingsSectionProps) {
   const { t } = useI18n();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -88,16 +88,6 @@ export function SecuritySettingsSection({
             </button>
           )}
         </div>
-      </section>
-
-      <section className="settings-section">
-        <h2 className="settings-heading"><Info size={15} aria-hidden="true" /> {t('About Terpsi')}</h2>
-        <dl className="settings-meta">
-          <div><dt>{t('Version')}</dt><dd>{appVersion ?? '—'}</dd></div>
-          <div><dt>{t('Platform')}</dt><dd>{platform ?? '—'}</dd></div>
-          <div><dt>{t('Chat Trigger')}</dt><dd>{chatShortcut ? t('{shortcut} / Double-click or Ctrl+Click', { shortcut: chatShortcut }) : t('Double-click or Ctrl+Click')}</dd></div>
-          <div><dt>{t('Handbook')}</dt><dd><Monitor size={12} aria-hidden="true" /> {t('I stay on your desktop after you close the handbook')}</dd></div>
-        </dl>
       </section>
     </div>
   );

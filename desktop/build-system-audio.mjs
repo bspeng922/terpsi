@@ -28,7 +28,16 @@ if (process.platform === 'win32') {
       '-Xlinker', 'macos/Info.plist',
       'macos/main.swift', '-o', path.join(directory, 'terpsi-system-audio'),
     ], { cwd: nativeDir, stdio: 'inherit' });
-    if (build.status === 0) continue;
+    if (build.status === 0) {
+      if (!packaging) continue;
+      const updater = spawnSync('xcrun', [
+        'swiftc', '-O', '-target', `${macArch}-apple-macos14.2`,
+        '../updater/macos.swift', '-o', path.join(directory, 'terpsi-update'),
+      ], { cwd: nativeDir, stdio: 'inherit' });
+      if (updater.status === 0) continue;
+      process.exitCode = updater.status ?? 1;
+      break;
+    }
     console.error('构建 macOS 系统音频采集需要支持 macOS 14.2 的 Xcode Command Line Tools。', build.error?.message ?? '');
     process.exitCode = build.status ?? 1;
     break;

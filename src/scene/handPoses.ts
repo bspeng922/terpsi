@@ -145,6 +145,7 @@ interface FingerBinding {
   segmentIndex: 0 | 1 | 2;
   node: THREE.Object3D;
   rest: THREE.Quaternion;
+  target: THREE.Quaternion;
   curlAxis: THREE.Vector3;
   splayAxis: THREE.Vector3;
 }
@@ -156,7 +157,6 @@ export interface HandPoseRig {
 
 const _qCurl = new THREE.Quaternion();
 const _qSplay = new THREE.Quaternion();
-const _qTarget = new THREE.Quaternion();
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
 const _vPalm = new THREE.Vector3();
@@ -170,14 +170,14 @@ function isDescendant(node: THREE.Object3D, ancestor: THREE.Object3D): boolean {
 
 const BIPED_FINGER_ORDER: readonly Finger[] = ['thumb', 'index', 'middle', 'ring', 'little'];
 
-function matchBipedFinger(raw: string): { finger: Finger; seg: 0 | 1 | 2 } | null {
+function matchBipedFinger(raw: string): { finger: Finger; seg: number } | null {
   // Matches 3dsMax Biped naming: Bip001-L-Finger0, Bip001-L-Finger01, Bip001-L-Finger02 (skips _end tips)
   const cleaned = raw.toLowerCase().replace(/(?:[_.-]\d+)+$/, '');
   if (/(?:^|[_.-])end$/.test(cleaned)) return null;
-  const m = cleaned.match(/finger([0-4])([12])?$/);
+  const m = cleaned.match(/finger([0-4])([123])?$/);
   if (!m) return null;
   const fingerIdx = Number(m[1]);
-  const seg = m[2] ? (Number(m[2]) as 1 | 2) : 0;
+  const seg = Number(m[2] ?? 0);
   return { finger: BIPED_FINGER_ORDER[fingerIdx], seg };
 }
 
@@ -282,6 +282,7 @@ export function createHandPoseRig(options: {
       segmentIndex,
       node,
       rest: node.quaternion.clone(),
+      target: new THREE.Quaternion(),
       curlAxis,
       splayAxis,
     });
@@ -316,7 +317,7 @@ export function createHandPoseRig(options: {
         const raw = typeof bone.userData.name === 'string' ? bone.userData.name : bone.name;
         const biped = matchBipedFinger(raw);
         let matchedFinger: Finger | undefined = biped?.finger;
-        let seg: 0 | 1 | 2 | null = biped ? biped.seg : null;
+        let seg = biped?.seg ?? null;
         if (!matchedFinger) {
           const key = normalizeBoneKey(raw);
           for (const finger of FINGERS) {
@@ -335,8 +336,11 @@ export function createHandPoseRig(options: {
       }
 
       for (const [finger, segMap] of byFinger) {
+        // Four-part Biped chains include a metacarpal in the palm. Only
+        // curl the three phalanges, keeping the palm stable.
+        const offset = segMap.size === 4 && segMap.has(3) ? 1 : 0;
         for (let seg = 0; seg < 3; seg++) {
-          const node = segMap.get(seg);
+          const node = segMap.get(seg + offset);
           if (node) register(side, finger, seg as 0 | 1 | 2, node, hand);
         }
       }
@@ -345,24 +349,28 @@ export function createHandPoseRig(options: {
 
   if (bindings.length === 0) return undefined;
 
+  let lastLeft: HandPoseId | undefined;
+  let lastRight: HandPoseId | undefined;
   return {
     fingerCount: bindings.length,
     apply(leftPose: HandPoseId, rightPose: HandPoseId, dt: number) {
       const alpha = 1 - Math.exp(-16 * Math.max(0, Math.min(dt, 0.1)));
-      const leftSpec = HAND_PRESETS[leftPose] ?? HAND_PRESETS.relaxed;
-      const rightSpec = HAND_PRESETS[rightPose] ?? HAND_PRESETS.relaxed;
-      for (const b of bindings) {
-        const spec = (b.side === 'left' ? leftSpec : rightSpec)[b.finger];
-        const curl = spec[b.segmentIndex];
-        const splay = b.segmentIndex === 0 ? spec[3] * (b.side === 'left' ? 1 : -1) : 0;
-        _qCurl.setFromAxisAngle(b.curlAxis, curl);
-        _qTarget.copy(b.rest).multiply(_qCurl);
-        if (splay !== 0) {
-          _qSplay.setFromAxisAngle(b.splayAxis, splay);
-          _qTarget.multiply(_qSplay);
+      // Targets depend only on the bind pose and preset. Keep blending every frame,
+      // including when returning from a native clip that moved the same fingers.
+      if (leftPose !== lastLeft || rightPose !== lastRight) {
+        const leftSpec = HAND_PRESETS[leftPose] ?? HAND_PRESETS.relaxed;
+        const rightSpec = HAND_PRESETS[rightPose] ?? HAND_PRESETS.relaxed;
+        for (const b of bindings) {
+          const spec = (b.side === 'left' ? leftSpec : rightSpec)[b.finger];
+          const curl = spec[b.segmentIndex];
+          const splay = b.segmentIndex === 0 ? spec[3] * (b.side === 'left' ? 1 : -1) : 0;
+          b.target.copy(b.rest).multiply(_qCurl.setFromAxisAngle(b.curlAxis, curl));
+          if (splay !== 0) b.target.multiply(_qSplay.setFromAxisAngle(b.splayAxis, splay));
         }
-        b.node.quaternion.slerp(_qTarget, alpha);
+        lastLeft = leftPose;
+        lastRight = rightPose;
       }
+      for (const b of bindings) b.node.quaternion.slerp(b.target, alpha);
     },
   };
 }

@@ -154,25 +154,8 @@ function expand(spec: CategorySpec): string[] {
   return out;
 }
 
-const CACHE: Record<'en' | 'ja', Record<ChatterCategory, string[]>> = {
-  en: {
-    pat_head: expand(EN_SPECS.pat_head),
-    poke: expand(EN_SPECS.poke),
-    edge: expand(EN_SPECS.edge),
-    drag_start: expand(EN_SPECS.drag_start),
-    drag_end: expand(EN_SPECS.drag_end),
-    idle: expand(EN_SPECS.idle),
-  },
-  ja: {
-    pat_head: expand(JA_SPECS.pat_head),
-    poke: expand(JA_SPECS.poke),
-    edge: expand(JA_SPECS.edge),
-    drag_start: expand(JA_SPECS.drag_start),
-    drag_end: expand(JA_SPECS.drag_end),
-    idle: expand(JA_SPECS.idle),
-  },
-};
+const CACHE: Record<'en' | 'ja', Partial<Record<ChatterCategory, string[]>>> = { en: {}, ja: {} };
 
 export function getLocalizedChatterLines(locale: 'en' | 'ja', category: ChatterCategory): readonly string[] {
-  return CACHE[locale][category];
+  return CACHE[locale][category] ??= expand((locale === 'en' ? EN_SPECS : JA_SPECS)[category]);
 }

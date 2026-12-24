@@ -340,4 +340,10 @@ test('trilingual bundles cover desktop menus, core catalogs, and AI language dir
   const withBubble = layoutMetrics({ scale: 1, showBubble: true, showChat: false, placement: 'top' });
   const withoutBubble = layoutMetrics({ scale: 1, showBubble: false, showChat: false, placement: 'top' });
   assert.deepEqual(withoutBubble, withBubble);
+
+  assert.equal(translateText('About', undefined, 'zh-CN'), '关于');
+  assert.notEqual(translateText('About', undefined, 'ja'), 'About');
+  const aboutStorage = memoryStorage();
+  savePreferences({ ...DEFAULT_PREFERENCES, lastTab: 'about' }, aboutStorage);
+  assert.equal(loadPreferences(aboutStorage).lastTab, 'about');
 });

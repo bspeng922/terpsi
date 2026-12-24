@@ -7,7 +7,7 @@
  *   atomic storage/encryption to `storage-io.mjs`, and companion/AI/MCP/audio to domain modules.
  *   Side effects: Creates BrowserWindows, Tray, global shortcut, IPC handlers, and native sidecar.
  */
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, systemPreferences, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, shell, systemPreferences, Tray } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -23,6 +23,8 @@ import { registerMicrophonePermissions } from './microphone-permissions.mjs';
 import { BASE_STAGE_HEIGHT, BUBBLE_BAND, clampPetScale, fitPetScale } from './pet-layout.mjs';
 import { protectKey, readJson, saveJson, unprotectKey } from './storage-io.mjs';
 import { createSystemAudioCapture } from './system-audio.mjs';
+import { createUpdateClient, prepareMacUpdate } from './update-install.mjs';
+import { createUpdater } from './updater.mjs';
 import { registerWakeService } from './wake-service.mjs';
 import { computeEdgeState, contains, defaultPosition, EDGE_OVERHANG, fitPosition, getDisplayWorkArea, layoutMetrics, nextCursorPoll } from './window-geometry.mjs';
 import { applyPetWindowLayer, createTopmostKeepAlive } from './window-layer.mjs';
@@ -44,6 +46,7 @@ const state = {
   pet: null, panel: null, tray: null, vite: null,
   rendererUrl: '', desktopFile: '', desktop: {}, settings: EMPTY_SETTINGS,
   awake: true, interactive: false, ready: false, entrancePlayed: false,
+  updater: null, updateBusy: false, updateSaved: null, preparingUpdate: false,
   quitting: false, suspended: false, pendingShowPanel: false,
   exitTimer: undefined, drag: null, previousPoint: null, idleCursor: null, mouseTimer: undefined,
   positionTimer: undefined, previousEdgeState: null, shortcutRegistered: false,
@@ -68,7 +71,7 @@ function send(channel, ...args) {
 }
 
 function syncSystemAudio() {
-  if (state.systemAudioEnabled && state.ready && state.awake && !state.suspended && !state.exitTimer && !state.quitting) {
+  if (!state.preparingUpdate && state.systemAudioEnabled && state.ready && state.awake && !state.suspended && !state.exitTimer && !state.quitting) {
     state.systemAudio?.start();
   } else {
     state.systemAudio?.stop();
@@ -185,7 +188,7 @@ function moveDraggedPet(cursor) {
   movePet({ x: state.drag.window.x + cursor.x - state.drag.cursor.x, y: state.drag.window.y + cursor.y - state.drag.cursor.y });
 }
 
-function savePosition() {
+function savePosition(required = false) {
   clearTimeout(state.positionTimer);
   if (!state.pet || state.pet.isDestroyed()) return;
   const metrics = currentMetrics();
@@ -196,6 +199,7 @@ function savePosition() {
     saveJson(state.desktopFile, next);
     state.desktop = next;
   } catch (error) {
+    if (required) throw error;
     console.error('无法保存角色位置', error.message);
   }
 }
@@ -242,6 +246,7 @@ function setConcertMode(enabled) {
     setInteractive(false);
   }
   send('desktop:concert-mode', enabled);
+  if (!enabled) void state.updater?.review();
   state.tray?.setContextMenu(openMenu());
   cursorTick();
 }
@@ -291,6 +296,8 @@ function showPanelWindow() {
 
 function openMenu() {
   const labels = desktopMenuLabels(state.locale, state);
+  const update = state.updater?.getStatus();
+  const ready = update?.phase === 'ready';
   return Menu.buildFromTemplate([
     ...(state.concertWindow ? [{ label: labels.exitConcert, click: () => setConcertMode(false) }] : []),
     { label: labels.handbook, click: () => showControl() },
@@ -298,6 +305,14 @@ function openMenu() {
     { label: labels.sleep, click: () => send('desktop:toggle-sleep') },
     { label: labels.alwaysOnTop, type: 'checkbox', checked: state.alwaysOnTop, click: () => send('desktop:toggle-always-on-top') },
     { type: 'separator' },
+    ...(update ? [{
+      label: ready ? `${labels.reviewUpdate} · ${update.version}` : labels.checkUpdate,
+      enabled: update.phase !== 'installing',
+      click: () => {
+        if (ready) void state.updater.review(true);
+        else { showControl('about'); void state.updater.check(); }
+      },
+    }] : []),
     { label: labels.quit, click: () => app.quit() },
   ]);
 }
@@ -433,6 +448,83 @@ function animateQuit() {
   state.wakeService?.dispose();
   if (state.awake) state.pet?.showInactive();
   send('desktop:exit-requested');
+}
+
+async function promptUpdate(version) {
+  const labels = desktopMenuLabels(state.locale, state);
+  const options = {
+    type: 'info', title: 'Terpsi', message: labels.updateReady(version), detail: labels.updateDetail(app.getVersion()),
+    buttons: [labels.installUpdate, labels.later], defaultId: 1, cancelId: 1, noLink: true,
+  };
+  const result = state.panel?.isVisible() ? await dialog.showMessageBox(state.panel, options) : await dialog.showMessageBox(options);
+  return result.response === 0;
+}
+
+async function installUpdate(target, active) {
+  const staged = isMac ? await prepareMacUpdate(target) : null;
+  try {
+    if (!active()) return staged?.cancel();
+    state.preparingUpdate = true;
+    const saved = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 5000);
+      state.updateSaved = value => { clearTimeout(timer); resolve(value); };
+      send('update:prepare');
+    });
+    if (!saved) throw Object.assign(new Error('Cannot save preferences'), { code: 'ERR_UPDATE_SAVE' });
+    savePosition(true);
+    await state.systemAudio?.stopAndWait();
+    if (!active()) return staged?.cancel();
+    // Bypass both before-quit's animation and the panel's close-to-hide behavior.
+    state.quitting = true;
+    if (staged) {
+      await staged.commit();
+      app.quit();
+    } else {
+      let error;
+      const onError = value => { error = value; };
+      target.client.once('error', onError);
+      try { target.client.quitAndInstall(true, true); }
+      finally { target.client.off('error', onError); }
+      if (error) throw error;
+    }
+  } catch (error) {
+    staged?.cancel();
+    if (active()) {
+      state.quitting = false;
+      state.preparingUpdate = false;
+      syncSystemAudio();
+    }
+    throw error;
+  } finally { state.updateSaved = null; }
+}
+
+function registerUpdates(userDir) {
+  const supported = app.isPackaged && ((isMac && process.arch === 'arm64')
+    || (process.platform === 'win32' && process.arch === 'x64'
+      && existsSync(path.join(path.dirname(process.execPath), 'Uninstall Terpsi.exe'))));
+  if (supported) {
+    let previousPhase;
+    state.updater = createUpdater({
+      platform: process.platform, version: app.getVersion(), userDir,
+      createClient: createUpdateClient, prompt: promptUpdate, install: installUpdate,
+      canPrompt: () => state.ready && !state.updateBusy && !state.concertWindow && !state.suspended && !state.exitTimer && !state.quitting,
+      publish(status) {
+        send('update:status', status);
+        if (previousPhase !== status.phase) state.tray?.setContextMenu(openMenu());
+        if (previousPhase === 'installing' && status.phase === 'error') showControl('about');
+        previousPhase = status.phase;
+      },
+    });
+  }
+  handle('update:status', () => state.updater?.getStatus() ?? { phase: 'unavailable' });
+  handle('update:check', () => { void state.updater?.check(); });
+  handle('update:review', () => state.updater?.review(true));
+  handle('update:releases', () => shell.openExternal('https://github.com/bspeng922/terpsi/releases/latest'));
+  listen('update:prepared', saved => state.updateSaved?.(saved === true));
+  listen('update:busy', busy => {
+    state.updateBusy = busy === true;
+    if (!state.updateBusy) void state.updater?.review();
+  });
 }
 
 async function start() {
@@ -651,9 +743,11 @@ async function start() {
   }));
   handle('desktop:system-idle', () => powerMonitor.getSystemIdleTime());
   registerLoginItemSettings({ app, appId, handle });
+  registerUpdates(userDir);
   handle('desktop:ready', () => {
     if (state.ready || state.exitTimer || state.quitting) return false;
     state.ready = true;
+    state.updater?.start();
     if (state.awake) state.pet.showInactive();
     syncPetLayer();
     syncSystemAudio();
@@ -753,6 +847,7 @@ async function start() {
     state.companion?.resume();
     cursorTick();
     send('desktop:resume');
+    state.updater?.resume();
   });
 
   if (isDev) await state.pet.loadURL(state.rendererUrl);
@@ -765,6 +860,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => showControl('persona'));
   app.on('activate', () => showControl('persona'));
   app.on('before-quit', (event) => {
+    state.updater?.dispose();
     if (!state.quitting && state.ready && state.pet && !state.pet.isDestroyed() && !state.pet.webContents.isCrashed()) {
       event.preventDefault();
       if (!state.exitTimer) animateQuit();

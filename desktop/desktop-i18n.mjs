@@ -35,6 +35,9 @@ export function desktopMenuLabels(locale, { companionName = 'Terpsi', awake = tr
       chat: `和 ${safeName} 对话`,
       sleep: awake ? '让我休息' : '叫醒我',
       alwaysOnTop: '始终置顶（在最前面）',
+      checkUpdate: '检查更新', reviewUpdate: '查看更新', later: '稍后', installUpdate: '立即更新并重启',
+      updateReady: version => `Terpsi ${version} 已下载`,
+      updateDetail: version => `当前版本为 ${version}。更新将关闭 Terpsi 并自动重启，设置和本地数据会保留。`,
       quit: '退出 Terpsi',
     };
   }
@@ -46,6 +49,9 @@ export function desktopMenuLabels(locale, { companionName = 'Terpsi', awake = tr
       chat: `${safeName} と話す`,
       sleep: awake ? 'おやすみ' : '起こす',
       alwaysOnTop: '常に最前面に表示',
+      checkUpdate: 'アップデートを確認', reviewUpdate: 'アップデートを表示', later: '後で', installUpdate: '今すぐ更新して再起動',
+      updateReady: version => `Terpsi ${version} のダウンロードが完了しました`,
+      updateDetail: version => `現在のバージョンは ${version} です。設定とローカルデータを保持したまま、更新後に自動で再起動します。`,
       quit: 'Terpsi を終了',
     };
   }
@@ -56,6 +62,9 @@ export function desktopMenuLabels(locale, { companionName = 'Terpsi', awake = tr
     chat: `Chat with ${safeName}`,
     sleep: awake ? 'Rest' : 'Wake Up',
     alwaysOnTop: 'Always on Top',
+    checkUpdate: 'Check for Updates', reviewUpdate: 'Review Update', later: 'Later', installUpdate: 'Update and Restart',
+    updateReady: version => `Terpsi ${version} is ready to install`,
+    updateDetail: version => `You’re running ${version}. Terpsi will close and restart automatically. Your settings and local data will be kept.`,
     quit: 'Quit Terpsi',
   };
 }

@@ -34,6 +34,23 @@ function foldBpmInterval(ms: number): number {
   return Math.max(380, Math.min(820, period));
 }
 
+// The microphone and master analysers use the same FFT size and sample rate.
+// Retain double precision so the interpolated spectrum matches the live FFT.
+function spectrumLayout(sampleRate: number, fftSize: number) {
+  const binHz = sampleRate / fftSize;
+  const maxBin = fftSize / 2 - 1;
+  const hzToBin = (hz: number) => Math.max(1, Math.min(maxBin, Math.round(hz / binHz)));
+  const bEnd = hzToBin(220);
+  const mEnd = Math.max(bEnd + 1, hzToBin(2400));
+  const hEnd = Math.max(mEnd + 1, hzToBin(12000));
+  const ratio = Math.min(14000, sampleRate / 2) / 35;
+  const positions = Float64Array.from({ length: 48 }, (_, i) => {
+    const hz = 35 * Math.pow(ratio, i / 47);
+    return Math.max(1, Math.min(maxBin - 1, hz / binHz));
+  });
+  return { bEnd, mEnd, hEnd, positions };
+}
+
 export class TerpsiMusicEngine {
   private ctx: AudioContext | null = null;
   private suspendTimer = 0;
@@ -42,7 +59,8 @@ export class TerpsiMusicEngine {
   private concertOutput: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private micAnalyser: AnalyserNode | null = null;
-  private freqData = new Uint8Array(512);
+  private freqData = new Uint8Array(0);
+  private spectrum: ReturnType<typeof spectrumLayout> | null = null;
   private readonly binsBuffer = new Array<number>(48).fill(0);
   private noiseBuffer: AudioBuffer | null = null;
 
@@ -109,6 +127,7 @@ export class TerpsiMusicEngine {
       this.analyser.fftSize = 1024;
       this.analyser.smoothingTimeConstant = 0.65;
       this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+      this.spectrum = spectrumLayout(this.ctx.sampleRate, this.analyser.fftSize);
 
       this.masterGain.connect(this.duckGain);
       this.duckGain.connect(this.ctx.destination);
@@ -542,18 +561,9 @@ export class TerpsiMusicEngine {
     let hasLiveFft = false;
 
     const analyser = this.mode === 'mic' ? this.micAnalyser : this.analyser;
-    if (analyser && this.ctx) {
-      if (this.freqData.length !== analyser.frequencyBinCount) {
-        this.freqData = new Uint8Array(analyser.frequencyBinCount);
-      }
+    if (analyser && this.ctx && this.spectrum) {
       analyser.getByteFrequencyData(this.freqData);
-      const binHz = this.ctx.sampleRate / analyser.fftSize;
-      const maxBin = this.freqData.length - 1;
-      const hzToBin = (hz: number) => Math.max(1, Math.min(maxBin, Math.round(hz / binHz)));
-      const bEnd = hzToBin(220);
-      const mEnd = Math.max(bEnd + 1, hzToBin(2400));
-      const hEnd = Math.max(mEnd + 1, hzToBin(12000));
-
+      const { bEnd, mEnd, hEnd, positions } = this.spectrum;
       const avgRange = (lo: number, hi: number) => {
         let sum = 0;
         for (let i = lo; i <= hi; i++) sum += this.freqData[i];
@@ -570,11 +580,8 @@ export class TerpsiMusicEngine {
         high = Math.min(1, hRaw * 1.7);
         rms = Math.min(1, bass * 0.5 + mid * 0.35 + high * 0.15);
 
-        const nyquist = Math.min(14000, this.ctx.sampleRate / 2);
-        const logRatio = nyquist / 35;
-        for (let i = 0; i < 48; i++) {
-          const hz = 35 * Math.pow(logRatio, i / 47);
-          const fIdx = Math.max(1, Math.min(maxBin - 1, hz / binHz));
+        for (let i = 0; i < positions.length; i++) {
+          const fIdx = positions[i];
           const i0 = Math.floor(fIdx);
           const frac = fIdx - i0;
           bins[i] = (this.freqData[i0] * (1 - frac) + this.freqData[i0 + 1] * frac) / 255;

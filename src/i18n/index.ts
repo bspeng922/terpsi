@@ -118,8 +118,7 @@ export function getAiLanguageDirective(locale: AppLocale = currentLocale): strin
   return '\n\n[Language Preference]\nAlways reply concisely in natural English unless the user explicitly writes in another language.';
 }
 
-export function useI18n() {
-  const locale = useSyncExternalStore(subscribe, getAppLocale, getAppLocale);
+function createLocalizers(locale: AppLocale) {
   return {
     locale,
     t: (enKey: string, vars?: Record<string, string | number>) => translateText(enKey, vars, locale),
@@ -131,4 +130,16 @@ export function useI18n() {
     localizePersona: (id: string, fb: { label: string; tagline: string; description: string }) => localizePersona(id, fb, locale),
     localizeDanceStage: (stage: string, fallback: string) => localizeDanceStage(stage, fallback, locale),
   };
+}
+
+// Stable function references let memoized labels and lists survive panel updates.
+const LOCALIZERS = {
+  en: createLocalizers('en'),
+  'zh-CN': createLocalizers('zh-CN'),
+  ja: createLocalizers('ja'),
+};
+
+export function useI18n() {
+  const locale = useSyncExternalStore(subscribe, getAppLocale, getAppLocale);
+  return LOCALIZERS[locale];
 }

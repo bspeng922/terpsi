@@ -78,6 +78,16 @@ if (process.isMainFrame && location.href !== 'about:blank') {
     setCustomAvatarQuarterTurns: (input) => invoke('avatar:set-quarter-turns', input),
     removeCustomAvatar: (id) => invoke('avatar:remove-custom', id),
     getInfo: () => invoke('desktop:info'),
+    getUpdateStatus: () => invoke('update:status'),
+    onUpdateStatus: (callback) => subscribe('update:status', callback),
+    checkForUpdates: () => invoke('update:check'),
+    reviewUpdate: () => invoke('update:review'),
+    openReleases: () => invoke('update:releases'),
+    setUpdateBusy: (busy) => ipcRenderer.send('update:busy', busy),
+    onPrepareUpdate: (callback) => subscribe('update:prepare', () => {
+      const saved = callback();
+      ipcRenderer.send('update:prepared', saved === true);
+    }),
     getSystemIdleSeconds: () => invoke('desktop:system-idle'),
     getLoginItemStatus: () => invoke('desktop:login-item-status'),
     setLoginItemEnabled: (enabled) => invoke('desktop:set-login-item', enabled),

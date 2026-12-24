@@ -4,12 +4,10 @@ import { STUDIO_TRACKS } from '../audio/musicEngine';
 import type { SystemAudioStatus } from '../desktop';
 import { getRoutineDisplayLabel, getStageDisplayLabel } from '../engine/danceStateMachine';
 import { useI18n } from '../i18n';
-import type { AudioAnalysisFrame, AudioSourceMode, DanceState, TrackInfo } from '../types/terpsi';
+import type { AudioSourceMode, TrackInfo } from '../types/terpsi';
+import type { createMusicTelemetryStore } from '../utils/musicTelemetry';
 
-export interface MusicTelemetry {
-  getSnapshot: () => { audioFrame: AudioAnalysisFrame; danceState: DanceState };
-  subscribe: (listener: () => void) => () => void;
-}
+export type MusicTelemetry = Pick<ReturnType<typeof createMusicTelemetryStore>, 'subscribe' | 'getSnapshot' | 'getPlayback'>;
 
 interface MusicTabProps {
   currentTrack: TrackInfo;
@@ -70,7 +68,7 @@ export function MusicTab({
 }: MusicTabProps) {
   const { t, localizeDanceStage } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { audioFrame, danceState } = useSyncExternalStore(visible ? telemetry.subscribe : subscribeWhileHidden, telemetry.getSnapshot);
+  const playback = useSyncExternalStore(visible ? telemetry.subscribe : subscribeWhileHidden, telemetry.getPlayback);
   const systemSelected = audioMode === 'system';
   const micSelected = audioMode === 'mic';
   const liveAudio = systemSelected || micSelected;
@@ -82,12 +80,12 @@ export function MusicTab({
   const systemStatus = t((platform === 'darwin' ? macAudioStatus[systemAudioStatus] : undefined) ?? SYSTEM_STATUS_LABELS[systemAudioStatus]);
 
   const statusText = systemSelected
-    ? systemAudioStatus === 'ready' && audioFrame.isPlaying
+    ? systemAudioStatus === 'ready' && playback.isPlaying
       ? t('Dancing to live system audio.')
       : systemStatus
     : micSelected
       ? t('Capturing ambient sound via microphone.')
-      : t('Playing {title} · {bpm} BPM', { title: currentTrack.title, bpm: audioMode === 'file' ? audioFrame.bpm : currentTrack.bpm });
+      : t('Playing {title} · {bpm} BPM', { title: currentTrack.title, bpm: audioMode === 'file' ? playback.bpm : currentTrack.bpm });
 
   const handleNextTrack = () => {
     const index = STUDIO_TRACKS.findIndex((track) => track.id === currentTrack.id);
@@ -127,7 +125,7 @@ export function MusicTab({
           </div>
         </div>
         <p className="text-xs text-[var(--glass-muted)] flex items-center gap-1.5" role="status">
-          {liveAudio && <Radio size={12} className={audioFrame.isPlaying ? 'text-[#1e874c]' : ''} aria-hidden="true" />}
+          {liveAudio && <Radio size={12} className={playback.isPlaying ? 'text-[#1e874c]' : ''} aria-hidden="true" />}
           {statusText}
         </p>
       </div>
@@ -141,15 +139,15 @@ export function MusicTab({
               <span className="truncate">{systemSelected ? t('System Audio') : micSelected ? t('Live Microphone') : currentTrack.title}</span>
             </p>
             <p className="text-xs mt-0.5 font-mono-tabular text-[var(--glass-muted)]">
-              {localizeDanceStage(danceState.stage, getStageDisplayLabel(danceState.stage))} · {t(ROUTINE_LABEL_KEYS[danceState.routine] ?? getRoutineDisplayLabel(danceState.routine))} ·{' '}
-              {danceState.timeScale.toFixed(2)}x
+              {localizeDanceStage(playback.stage, getStageDisplayLabel(playback.stage))} · {t(ROUTINE_LABEL_KEYS[playback.routine] ?? getRoutineDisplayLabel(playback.routine))} ·{' '}
+              {playback.timeScale.toFixed(2)}x
             </p>
           </div>
           <div className="flex items-center gap-1.5">
             {!liveAudio && (
               <button type="button" className="desktop-secondary desktop-compact-btn" onClick={onTogglePlay}>
-                {audioFrame.isPlaying ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
-                {audioFrame.isPlaying ? t('Pause') : t('Play')}
+                {playback.isPlaying ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+                {playback.isPlaying ? t('Pause') : t('Play')}
               </button>
             )}
             <button
@@ -174,26 +172,7 @@ export function MusicTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: t('Bass'), val: audioFrame.bass },
-            { label: t('Mid'), val: audioFrame.mid },
-            { label: t('High'), val: audioFrame.high },
-          ].map((band) => (
-            <div key={band.label}>
-              <div className="flex justify-between text-[11px] font-mono-tabular text-[var(--glass-muted)]">
-                <span>{band.label}</span>
-                <span>{Math.round(band.val * 100)}</span>
-              </div>
-              <div className="mt-1 h-1.5 rounded-full overflow-hidden bg-[var(--glass-divider)]">
-                <div
-                  className="h-full [background:var(--glass-primary)] motion-safe:transition-transform duration-75 origin-left"
-                  style={{ transform: `scaleX(${Math.max(0.04, band.val)})` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+        <SpectrumMeters telemetry={telemetry} visible={visible} />
 
         <label className="flex items-center gap-2.5 pt-0.5">
           <Volume2 className="w-3.5 h-3.5 shrink-0 text-[var(--glass-muted)]" aria-hidden="true" />
@@ -263,6 +242,33 @@ export function MusicTab({
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+function SpectrumMeters({ telemetry, visible }: Pick<MusicTabProps, 'telemetry' | 'visible'>) {
+  const { t } = useI18n();
+  const { audioFrame } = useSyncExternalStore(visible ? telemetry.subscribe : subscribeWhileHidden, telemetry.getSnapshot);
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      {[
+        { label: t('Bass'), val: audioFrame.bass },
+        { label: t('Mid'), val: audioFrame.mid },
+        { label: t('High'), val: audioFrame.high },
+      ].map((band) => (
+        <div key={band.label}>
+          <div className="flex justify-between text-[11px] font-mono-tabular text-[var(--glass-muted)]">
+            <span>{band.label}</span>
+            <span>{Math.round(band.val * 100)}</span>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full overflow-hidden bg-[var(--glass-divider)]">
+            <div
+              className="h-full [background:var(--glass-primary)] motion-safe:transition-transform duration-75 origin-left"
+              style={{ transform: `scaleX(${Math.max(0.04, band.val)})` }}
+            />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

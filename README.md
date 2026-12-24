@@ -6,9 +6,9 @@ Terpsi is a 3D desktop companion built with Electron, React, Three.js, and nativ
 
 ## Highlights
 
-- **4 Built-in Full-Rig 3D Avatars**: Includes **Lacrimosa**, **Shibahu**, **Hitori Gotou**, and **Nanally**, each supporting full-body skeletal animation, 30-finger articulation, hair/outfit spring physics, foot IK, and facial blendshapes (Lacrimosa, Hitori Gotou, and Nanally).
+- **Four built-in 3D avatars** include Lacrimosa, Shibahu, Hitori Gotou, and Nanally. All four have full-body animation, 30 articulated finger joints, hair and clothing physics, and foot IK. All except Shibahu also support facial expressions.
 - **Custom Model Import & Embedded Full-Skeleton Playback**: Drag or import self-contained `.vrm`, `.glb`, or `.gltf` models (up to **256 MB** per file) with automatic skeleton matching, 90° facing rotation, and native playback of embedded full-skeleton animations inside imported GLBs.
-- **100+ Motions & Native Signature Combos**: Combines 96 procedural interactive actions with 4 built-in signature motion clips usable across all avatars—automatically upgrading to 1:1 native full-skeleton tracks (`.tmot`, including 30-finger articulation, twist bones, facial expressions, and cloth keyframes) on their matching characters.
+- **100+ motions** include four signature clips that work across avatars. On their original characters, the clips use native `.tmot` tracks for hands, facial expressions, clothing, and accessories.
 - **Music Stage & Beat Choreography**: Captures live system audio via Windows WASAPI or macOS Core Audio Tap alongside built-in groove tracks, local audio files, and microphone input. Import `VRMA`, `GLB`, `BVH`, or `VMD` clips to build beat-synced choreography and fullscreen concerts.
 - **RPG Skill Tree & Extensions**: Manage reminders, workspace file tools, Agent Skills (`SKILL.md` / ZIP), external HTTP/Stdio MCP servers, realtime WebRTC voice calls, and image generation through a 3×3 core talent tree with dedicated detail pages.
 - **Trilingual UI & OS Language Auto-Detection**: Automatically selects **English**, **Simplified Chinese**, or **Japanese** from your operating system language on first launch, with instant switching in **Settings → Desktop Habits** or the Partner Handbook header—updating UI, tray menus, and companion replies.
@@ -21,12 +21,19 @@ Terpsi is a 3D desktop companion built with Electron, React, Three.js, and nativ
 ### Fullscreen 3D Live Stage
 Click the companion 10 times quickly (under 340 ms between clicks) to launch a fullscreen 3D concert stage on the active monitor, featuring a beat-reactive spectrum ring, dual 3D subwoofers, LED wall columns, and sweeping spotlights.
 
-![Fullscreen 3D live stage](docs/screenshots/concert-stage.png)
+<a href="docs/media/concert-stage.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" type="image/avif" srcset="docs/media/concert-stage.avif">
+    <img src="docs/media/concert-stage.webp" alt="Lacrimosa dances and spins inside a pulsing spectrum ring as spotlights sweep across the stage." width="768" height="480">
+  </picture>
+</a>
 
-### My Companion · Avatars & Preset Actions
-Switch between built-in and imported 3D avatars, filter the unified Preset Action Library by category, play built-in signature combos or imported GLB embedded clips, and trigger random performances.
+[Download the stage demo (MP4, 7 seconds, 330 KB, silent)](docs/media/concert-stage.mp4?raw=true)
 
-![Partner Handbook - Avatars and Actions](docs/screenshots/panel-avatars.png)
+### My Companion · 3D Avatar Selection
+Choose a character under **My Companion → 3D Avatar Selection**. Open **Motion Library → Built-in Motions** to try the character’s signature moves, or use **Beat Choreography** to arrange a performance.
+
+![Partner Handbook - 3D Avatar Selection](docs/screenshots/panel-avatars.png)
 
 ### Skill Tree · Core Abilities & Extensions
 Awaken or pause core talents across **Companionship**, **Music & Expression**, and **Creative & Utility**, and drill into detail pages for reminders, file management, Agent Skills, and external MCP servers.
@@ -53,13 +60,15 @@ Drive dances from live system audio or built-in groove tracks, preview signature
 
 | Module | Capabilities |
 | --- | --- |
-| **My Companion** | **Identity & Persona** configures name, personality presets, `SOUL.md`, and offline local wake words (standard voice input or realtime voice call); **Avatar & Motions** manages 4 built-in avatars, custom VRM/GLB/glTF imports (up to 256 MB), and 100+ procedural/signature/embedded actions. |
+| **My Companion** | Choose one of four avatars or import a VRM, GLB, or glTF file up to 256 MB. Customize the companion’s name, personality, `SOUL.md`, and local wake words. |
+| **Motion Library** | Play built-in and imported motions, try the four signature clips, or arrange a beat-synced routine. |
 | **Desktop Habits** | Switch interface language (`English` / `简体中文` / `日本語`), adjust scale and placement, toggle window layering (`Always on Top` / `Desktop Layer`), choose lighting/particle themes, audio ring, desktop roaming, quiet companion, system audio preference, and launch at login. |
 | **Music Stage** | Switch between built-in tracks, live system audio, local audio files, and microphone input with real-time Bass/Mid/High meters; import `VRMA` / `GLB` / `BVH` / `VMD` motions (up to 192 MiB / 180 s) and arrange beat-synced routines in the Dance Motion Library. |
 | **Skill Tree** | Central RPG talent tree managing reminders, hourly chimes, stretch nudges, poses/avatars, music DJ, realtime voice, companion settings, image brush, workspace file manager, Agent Skills (folder / `SKILL.md` / ZIP), and external HTTP/Stdio MCP servers. |
 | **Brain & Voice** | Configure OpenAI-compatible (chat, image, TTS, STT, WebRTC realtime) and Anthropic-compatible (`/messages`) providers and slot routing. API keys are encrypted via OS keychain storage in the local app data directory. |
 | **Diary & Memory** | Search, edit, and export long-term memories, run periodic organizer summaries and skill drafts, track anniversaries and interaction habits, and edit/lock/rollback chatter lines per persona and scene. |
-| **Privacy & Data** | Toggle confirmation prompts before sensitive tool actions (reminders, file writes, settings changes), clear chat history, reset local preferences, and view version/platform details. |
+| **Privacy & Data** | Toggle confirmation prompts before sensitive tool actions (reminders, file writes, settings changes), clear chat history, and reset preferences. |
+| **About** | View version, platform, and chat trigger details, and check for or install software updates. |
 
 ---
 
@@ -67,15 +76,23 @@ Drive dances from live system audio or built-in groove tracks, preview signature
 
 ### Desktop Installers
 
-- **Windows (x64)**: Run `Terpsi-Setup-0.1.2-x64.exe`. Terpsi starts near the bottom-right corner of your primary monitor and is always reachable from the system tray.
-- **macOS (Apple Silicon, macOS 14.2+)**: Open `Terpsi-0.1.2-mac-arm64.dmg` and drag Terpsi to **Applications**. Grant Screen & System Audio Recording permission when enabling live system audio capture.
+- **Windows (x64)**: Run `Terpsi-Setup-0.1.3-x64.exe`. Terpsi starts near the bottom-right corner of your primary monitor and is always reachable from the system tray.
+- **macOS (Apple Silicon, macOS 14.2+)**: Open `Terpsi-0.1.3-mac-arm64.dmg` and drag Terpsi to **Applications**. Grant Screen & System Audio Recording permission when enabling live system audio capture.
+
+### Desktop Updates
+
+Installed Windows x64 and Apple Silicon builds check GitHub Releases 30 seconds after startup and every 6 hours. Terpsi downloads updates in the background and asks before installing. Choose **Later** to postpone reminders for 24 hours. Closing Terpsi does not install an update. Use the tray menu or **Partner Handbook → About** to check or review a download.
+
+Users of v0.1.2 and earlier need to install the first updater-enabled version manually. macOS builds retain their ad-hoc signature. Run Terpsi from a writable Applications folder. A protected installation may require system authorization or a manual update.
 
 ### GitHub Actions Packaging
 
 Pushing to `main` automatically triggers the **Package desktop app** workflow (`.github/workflows/package.yml`), and you can also launch it manually from **Actions → Package desktop app → Run workflow**. Once complete, download the build outputs under **Artifacts**:
 
-- `Terpsi-Windows-x64`: Windows x64 NSIS installer (`.exe`, unsigned).
-- `Terpsi-macOS-arm64`: Apple Silicon disk image (`.dmg`, ad-hoc signed, not notarized by Apple).
+- `Terpsi-Windows-x64`: Windows x64 NSIS installer (`.exe`, unsigned), `.exe.blockmap`, and `latest.yml`.
+- `Terpsi-macOS-arm64`: Apple Silicon disk image (`.dmg`, ad-hoc signed, not notarized by Apple), update `.zip`, `.zip.blockmap`, and `latest-mac.yml`.
+
+Pushing a stable `vX.Y.Z` tag matching the package version builds and checks both platforms, then publishes a single GitHub Release. Keep each installer and its metadata from the same build.
 
 ### Building from Source
 
@@ -95,7 +112,7 @@ npm run package:win  # Package Windows installer (on macOS: npm run package:mac)
 
 Utility scripts:
 - `npm run icons`: Regenerate window, tray, and installer icons from `assets/icon.svg` and `assets/tray.svg`.
-- `node tools/capture-readme-screenshots.mjs`: Capture the 4-avatar lineup and Partner Handbook screenshots.
+- `node tools/capture-readme-screenshots.mjs` captures the four built-in avatars and Partner Handbook screenshots.
 - `python tools/optimize-glb.py <in.glb> <out.glb>`: Strip unused morph targets, restore symmetric A-pose, and optimize GLB assets.
 
 ### Project Structure
@@ -106,7 +123,8 @@ Utility scripts:
 ├── native/system-audio/  # Native Windows WASAPI and macOS Core Audio Tap spectrum capture
 ├── src/                  # React UI, i18n bundles, Three.js 3D stage, skeleton/motion engine, audio
 ├── assets/               # App icons, model credits, and local offline voice wake-word model
-├── docs/screenshots/     # README application and 3D stage screenshots
+├── docs/media/           # Live stage video, animated preview, and poster
+├── docs/screenshots/     # Avatar lineup and Partner Handbook screenshots
 └── tools/                # Icon builder, GLB/motion extractors, benchmarks, and screenshot scripts
 ```
 
@@ -114,7 +132,7 @@ Utility scripts:
 
 ## Asset Credits
 
-Built-in 3D models retain their original meshes, textures, skin weights, and skeletons, with unused unnamed morph targets stripped and standard front-facing bind poses calibrated. Showcase motions are extracted into Terpsi's normalized humanoid and native `.tmot` motion formats. Full attributions are preserved inside GLB metadata and [assets/model-credits.txt](assets/model-credits.txt):
+Built-in 3D models retain their original meshes, textures, skin weights, and skeletons, with unused unnamed morph targets stripped and standard front-facing bind poses calibrated. Showcase motions are extracted into Terpsi's normalized humanoid and native `.tmot` motion formats. Full attributions are preserved inside GLB metadata and [assets/model-credits.txt](assets/model-credits.txt).
 
 - **Lacrimosa** — Jun Hungry · [Original Model](https://sketchfab.com/3d-models/lacrimosa-animated-neverness-to-everness-b7efadb938ee4d1687b3aae214aeafc6) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Shibahu** — 腱鞘炎の人 · [Original Model](https://sketchfab.com/3d-models/shibahu-2e9dffd948f747668609a5a477daad86) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [VN3 Template](https://www.vn3.org/)

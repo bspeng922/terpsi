@@ -14,6 +14,7 @@ import { translateText } from '../i18n';
 import type { HumanoidRig, RigMetrics } from './avatarTypes';
 import type { PoseTargets } from './presetActions';
 import { createGlbFacePose } from './avatarFace';
+import { prepareAvatarTextures } from './avatarTextures';
 import { createEmbeddedAnimationController } from './embeddedMotion';
 import { createFootIkSolver } from './footIk';
 import { createHandPoseRig } from './handPoses';
@@ -24,10 +25,11 @@ import { createGlbSpringPhysics } from './springPhysics';
 
 export type ExternalAvatarSource =
   | { name: string; bytes: Uint8Array | ArrayBuffer; quarterTurns?: number }
-  | { name: string; url: string };
+  | { name: string; url: string; releaseUploadedImages?: boolean };
 export type AvatarMotionSupport = 'full' | 'partial' | 'static';
 export type PreparedAvatar = HumanoidRig & {
   motionSupport: AvatarMotionSupport;
+  restoreTextures?: () => Promise<void>;
   setQuarterTurns: (quarterTurns: number) => void;
 };
 
@@ -72,10 +74,10 @@ export const BONE_ALIASES: Record<keyof RetargetBones, readonly string[]> = {
   rightUpperArm: ['rightupperarm', 'rupperarm', 'rightarm', 'armr', 'upperarmr', 'rshldr', 'shldrr', 'rightshldr', '右腕'],
   leftLowerArm: ['leftlowerarm', 'lforearm', 'leftforearm', 'forearml', 'lowerarml', 'elbowl', '左ひじ', '左肘'],
   rightLowerArm: ['rightlowerarm', 'rforearm', 'rightforearm', 'forearmr', 'lowerarmr', 'elbowr', '右ひじ', '右肘'],
-  leftUpperLeg: ['leftupperleg', 'lthigh', 'leftupleg', 'thighl', 'leftthigh', 'legl', 'lhipjoint', '左足', '左足d'],
-  rightUpperLeg: ['rightupperleg', 'rthigh', 'rightupleg', 'thighr', 'rightthigh', 'legr', 'rhipjoint', '右足', '右足d'],
-  leftLowerLeg: ['leftlowerleg', 'lcalf', 'leftleg', 'shinl', 'calfl', 'leftcalf', 'kneel', 'lshin', '左ひざ', '左膝'],
-  rightLowerLeg: ['rightlowerleg', 'rcalf', 'rightleg', 'shinr', 'calfr', 'rightcalf', 'kneer', 'rshin', '右ひざ', '右膝'],
+  leftUpperLeg: ['leftupperleg', 'upperlegl', 'lupperleg', 'lthigh', 'leftupleg', 'thighl', 'leftthigh', 'legl', 'lhipjoint', '左足', '左足d'],
+  rightUpperLeg: ['rightupperleg', 'upperlegr', 'rupperleg', 'rthigh', 'rightupleg', 'thighr', 'rightthigh', 'legr', 'rhipjoint', '右足', '右足d'],
+  leftLowerLeg: ['leftlowerleg', 'lowerlegl', 'llowerleg', 'lcalf', 'leftleg', 'shinl', 'calfl', 'leftcalf', 'kneel', 'lshin', '左ひざ', '左膝'],
+  rightLowerLeg: ['rightlowerleg', 'lowerlegr', 'rlowerleg', 'rcalf', 'rightleg', 'shinr', 'calfr', 'rightcalf', 'kneer', 'rshin', '右ひざ', '右膝'],
   neck: ['neck', 'neck01', 'neck1', '首'],
   leftHand: ['lefthand', 'lhand', 'handl', 'wristl', '左手首', '左手'],
   rightHand: ['righthand', 'rhand', 'handr', 'wristr', '右手首', '右手'],
@@ -365,6 +367,19 @@ function isOnScreenRight(left?: THREE.Object3D, right?: THREE.Object3D): boolean
   return Boolean(left && right && left.getWorldPosition(_pA).x > right.getWorldPosition(_pB).x);
 }
 
+// Pure bone branches contribute matrices to skinning but contain no drawables.
+// Three updates their world matrices even when render-list traversal skips them.
+function skipBoneDrawTraversal(skeletons: ReadonlySet<THREE.Skeleton>) {
+  for (const skeleton of skeletons) {
+    for (const bone of skeleton.bones) {
+      if (!bone || bone.parent instanceof THREE.Bone) continue;
+      let bonesOnly = true;
+      bone.traverse((node) => { if (!(node instanceof THREE.Bone)) bonesOnly = false; });
+      if (bonesOnly) bone.visible = false;
+    }
+  }
+}
+
 function normalizeModelScene(modelScene: THREE.Group, hideDisplayBase: boolean) {
   const skeletons = new Set<THREE.Skeleton>();
   const skinBounds = new THREE.Box3();
@@ -624,7 +639,7 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
   if (vrmSupport) loader.register((parser) => new vrmSupport.VRMLoaderPlugin(parser));
   // The mounted rig needs the scenes for disposal, not the GLTF result. That
   // result also retains the parser's binary GLB and temporary buffer views.
-  const { scene, scenes, userData, animations } = 'url' in source
+  const { scene, scenes, userData, animations, parser } = 'url' in source
     ? await loader.loadAsync(source.url)
     : await loader.parseAsync(modelBuffer(source.bytes), '');
   const vrm = userData?.vrm as VRM | undefined;
@@ -634,6 +649,7 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
     if (!modelScene) throw new AvatarPreparationError(translateText('The model has no visible scene.'));
     if (vrm) vrmSupport?.VRMUtils.rotateVRM0(vrm);
     const { skeletons, height } = normalizeModelScene(modelScene, imported && !vrm);
+    if (!imported && !vrm) skipBoneDrawTraversal(skeletons);
     const boneIndexes = indexBoneAliases(skeletons);
 
     const root = new THREE.Group();
@@ -650,12 +666,14 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
     const embeddedMotion = imported && !vrm && animations?.length
       ? createEmbeddedAnimationController(modelScene, animations, skeletons)
       : undefined;
+    const textures = !imported && source.releaseUploadedImages ? await prepareAvatarTextures(parser) : undefined;
     const avatar: PreparedAvatar = {
       kind: vrm ? 'vrm' : 'glb',
       id: 'custom',
       root,
       ...orientations[0],
       embeddedMotion,
+      restoreTextures: textures?.restore,
       skirtPanels: [],
       glowMaterials: [],
       face: {},
@@ -672,6 +690,7 @@ export async function loadExternalAvatarSource(source: ExternalAvatarSource, loa
         avatar.springPhysics?.reset();
       },
       dispose: () => {
+        textures?.dispose();
         embeddedMotion?.dispose();
         disposeModel(scenes, vrm);
       },

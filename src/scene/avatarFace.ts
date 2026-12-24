@@ -7,8 +7,22 @@
  *   Side effects: Mutates bone positions and mesh morphTargetInfluences each animation tick.
  */
 import * as THREE from 'three';
-import { MathUtils, Matrix4, Vector3, type Object3D } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { HumanoidRig } from './avatarTypes';
+
+function rotateBoneAroundWorldX(node: Object3D) {
+  const parentWorld = node.parent!.getWorldQuaternion(new Quaternion());
+  const parentWorldInv = parentWorld.clone().invert();
+  const rest = node.quaternion.clone();
+  const xAxis = new Vector3(1, 0, 0);
+  const qWorld = new Quaternion();
+  const qTarget = new Quaternion();
+  return (angle: number, alpha: number) => {
+    qWorld.setFromAxisAngle(xAxis, angle);
+    qTarget.copy(parentWorldInv).multiply(qWorld).multiply(parentWorld).multiply(rest);
+    node.quaternion.slerp(qTarget, alpha);
+  };
+}
 
 function offsetBone(node: Object3D) {
   const inverseParent = new Matrix4().copy(node.parent!.matrixWorld).invert();
@@ -78,6 +92,8 @@ export function createGlbFacePose(
   let width = 0.06;
   let eyeMoves: Array<(x: number, y: number, alpha: number) => void> = [];
   let eyelids: Array<{ move: (x: number, y: number, alpha: number) => void; upper: boolean; right: boolean }> = [];
+  let lidPivots: Array<{ rotate: (angle: number, alpha: number) => void; upper: boolean; right: boolean }> = [];
+  let jawPivot: ((angle: number, alpha: number) => void) | undefined;
   let brows: Array<(x: number, y: number, alpha: number) => void> = [];
   let lips: Array<{ move: (x: number, y: number, alpha: number) => void; lower: boolean }> = [];
   let mouthCorners: Array<{ move: (x: number, y: number, alpha: number) => void; side: number }> = [];
@@ -92,14 +108,20 @@ export function createGlbFacePose(
       const match = /^boneyelid\d*(up|lo)([lr])$/.exec(name);
       return match && node.parent ? [{ move: offsetBone(node), upper: match[1] === 'up', right: match[2] === 'r' }] : [];
     });
-    brows = [...bones].filter(([name, node]) => /^boneyebrow\d+[lr]$/.test(name) && node.parent)
+    lidPivots = [...bones].flatMap(([name, node]) => {
+      const match = /^lid(upper|lower)([lr])$/.exec(name);
+      return match && node.parent ? [{ rotate: rotateBoneAroundWorldX(node), upper: match[1] === 'upper', right: match[2] === 'r' }] : [];
+    });
+    const jaw = bones.get('jaw');
+    if (jaw?.parent) jawPivot = rotateBoneAroundWorldX(jaw);
+    brows = [...bones].filter(([name, node]) => /^(?:boneyebrow\d+|brow(?:inner|outer)?)[lr]$/.test(name) && node.parent)
       .map(([, node]) => offsetBone(node));
     lips = [...bones].flatMap(([name, node]) => {
       const match = /^bon(up|lo)lip(?:\d*|[rl])?[mrl]$/.exec(name);
       return match && node.parent ? [{ move: offsetBone(node), lower: match[1] === 'lo' }] : [];
     });
     mouthCorners = [...bones].flatMap(([name, node]) => {
-      const match = /^bon(?:colip|zuiba)([lr])$/.exec(name);
+      const match = /^(?:bon(?:colip|zuiba)|lipcorner)([lr])$/.exec(name);
       return match && node.parent ? [{ move: offsetBone(node), side: match[1] === 'l' ? 1 : -1 }] : [];
     });
     cheeks = [...bones].filter(([name, node]) => /^bonlianjia[lr]$/.test(name) && node.parent)
@@ -121,8 +143,13 @@ export function createGlbFacePose(
       const closure = blinking || (right && emotion === 'wink') ? 1 : sleepy ? 0.72 : shy ? 0.34 : 0;
       move(0, width * (upper ? -0.18 : 0.055) * closure, alpha);
     }
+    for (const { rotate, upper, right } of lidPivots) {
+      const closure = blinking || (right && emotion === 'wink') ? 1 : sleepy ? 0.72 : shy ? 0.34 : 0;
+      rotate((upper ? 0.5 : -0.2) * closure, alpha);
+    }
     for (const move of brows) move(0, width * (open ? 0.11 : emotion === 'thinking' ? -0.055 : 0), alpha);
     const opening = speechAmp > 0.04 ? 0.135 * speechAmp : open ? 0.115 : 0;
+    jawPivot?.(opening * 1.45, alpha);
     const lowerLipOffset = opening > 0 ? -opening : smile ? 0.015 : 0;
     const upperLipOffset = speechAmp > 0.04 ? 0.04 * speechAmp : open || smile ? 0.035 : 0;
     for (const { move, lower } of lips) move(0, width * (lower ? lowerLipOffset : upperLipOffset), alpha);

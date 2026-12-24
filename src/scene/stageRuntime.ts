@@ -232,6 +232,7 @@ export function mountStageRuntime({
   let lift = 0;
   let avatarPop = 1;
   let contextLost = false;
+  let recoveryTimer = 0;
   let disposed = false;
 
   const fitRig = (rig: HumanoidRig) => {
@@ -317,7 +318,7 @@ export function mountStageRuntime({
 
   const swapAvatar = (id: BuiltInAvatarId) => {
     const avatar = BUILT_IN_AVATARS[id];
-    void loadModel(avatar, id).catch((error) => {
+    void loadModel({ ...avatar, releaseUploadedImages: true }, id).catch((error) => {
       console.error(`${avatar.name} 模型加载失败`, error);
     });
   };
@@ -363,13 +364,32 @@ export function mountStageRuntime({
     invalidate();
   });
 
+  let contextVersion = 0;
   const onContextLost = (e: Event) => {
+    window.clearTimeout(recoveryTimer);
+    contextVersion++;
     e.preventDefault();
     contextLost = true;
     updateRendering();
     onWebglFallback(true);
   };
-  const onContextRestored = () => {
+  const onContextRestored = async () => {
+    const version = contextVersion;
+    const rig = currentRig;
+    // Keep drawing paused until all of this context's textures can be uploaded.
+    if (rig && 'restoreTextures' in rig && rig.restoreTextures) {
+      try {
+        await rig.restoreTextures();
+      } catch (error) {
+        if (disposed || version !== contextVersion) return;
+        if (currentRig === rig) {
+          console.error('Failed to restore avatar textures', error);
+          recoveryTimer = window.setTimeout(onContextRestored, 1500);
+          return;
+        }
+      }
+    }
+    if (disposed || version !== contextVersion) return;
     contextLost = false;
     environment?.dispose();
     environment = undefined;
@@ -710,6 +730,7 @@ export function mountStageRuntime({
     updateRendering,
     dispose() {
       disposed = true;
+      window.clearTimeout(recoveryTimer);
       cancelFrame();
       document.removeEventListener('visibilitychange', updateRendering);
       reducedMotion.removeEventListener('change', updateRendering);

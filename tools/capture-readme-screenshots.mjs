@@ -1,6 +1,6 @@
 /**
  * CaptureReadmeScreenshots — Launches the real Terpsi Electron app with an isolated
- * temp profile over CDP plus the 4-avatar WebGL studio preview to generate up-to-date
+ * temp profile over CDP plus the WebGL avatar preview to generate up-to-date
  * PNG screenshots under docs/screenshots/ for README.md.
  *
  * CALLING SPEC:
@@ -163,29 +163,9 @@ async function capturePanelTabs() {
       console.log(`saved ${file}`);
     };
 
-    await waitAndShot(['My Companion', 'Avatar & Motions'], 'panel-avatars.png');
+    await waitAndShot(['My Companion'], 'panel-avatars.png');
     await waitAndShot(['Skill Tree'], 'panel-skills.png');
     await waitAndShot(['Music Stage'], 'panel-music.png');
-
-    // Start built-in track and enter real fullscreen 3D concert stage for stage screenshot
-    await panelCdp.send('Runtime.evaluate', { expression: clickBtn('Built-in Tracks'), returnByValue: true });
-    await delay(300);
-    await panelCdp.send('Runtime.evaluate', { expression: clickBtn('Starlight Chorus'), returnByValue: true });
-    await delay(400);
-    await mainCdp.send('Page.enable');
-    await mainCdp.send('Runtime.evaluate', {
-      expression: 'window.terpsi.setConcertMode(true); true;',
-      returnByValue: true,
-    });
-    await delay(2200);
-    const stageShot = await mainCdp.send('Page.captureScreenshot', { format: 'png' });
-    const stageFile = path.join(outDir, 'concert-stage.png');
-    writeFileSync(stageFile, Buffer.from(stageShot.data, 'base64'));
-    console.log(`saved ${stageFile}`);
-    await mainCdp.send('Runtime.evaluate', {
-      expression: 'window.terpsi.setConcertMode(false); true;',
-      returnByValue: true,
-    });
   } finally {
     for (const ws of sockets) {
       try { ws.close(); } catch { /* ignore */ }

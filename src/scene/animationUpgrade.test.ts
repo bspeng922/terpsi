@@ -14,7 +14,7 @@ import { createAnimatorContext, updateAvatarAnimation } from './danceAnimator';
 import { loadExternalAvatarSource, type PreparedAvatar } from './externalAvatar';
 import { createEmbeddedAnimationController } from './embeddedMotion';
 import { createFootIkSolver } from './footIk';
-import { parseNativeMotionBinary } from './nativeMotion';
+import { createNativeMotionRig, parseNativeMotionBinary } from './nativeMotion';
 import { IDLE_AUDIO_FRAME } from '../utils/musicTelemetry';
 import type { MotionBone, MotionContent } from '../types/motions';
 import { createHandPoseRig, resolveActionHandPoses } from './handPoses';
@@ -22,6 +22,26 @@ import { createIdleDirectorState, stepIdleDirector } from './idleDirector';
 import { inspectMotionFile } from './motionImport';
 import { ACTION_POSES, PRESET_ACTIONS } from './presetActions';
 import { createGlbSpringPhysics } from './springPhysics';
+
+test('four-part Biped finger chains curl the three phalanges without moving the palm', () => {
+  const hand = new THREE.Bone();
+  let parent = hand;
+  const finger = ['1', '11', '12', '13'].map((segment, index) => {
+    const bone = new THREE.Bone();
+    bone.name = `Bip001-L-Finger${segment}_0${30 + index}`;
+    bone.position.x = 0.03;
+    parent.add(bone);
+    parent = bone;
+    return bone;
+  });
+  hand.updateMatrixWorld(true);
+  const rig = createHandPoseRig({ skeletons: new Set([new THREE.Skeleton([hand, ...finger])]), leftHand: hand });
+  assert.equal(rig?.fingerCount, 3);
+  rig!.apply('fist', 'relaxed', 0.1);
+  const rest = new THREE.Quaternion();
+  assert.ok(finger[0].quaternion.equals(rest));
+  for (const joint of finger.slice(1)) assert.ok(joint.quaternion.angleTo(rest) > 0.5);
+});
 
 test('hand pose rig detects GLB finger chains and differentiates open, fist, and peace poses', () => {
   const root = new THREE.Group();
@@ -937,4 +957,29 @@ test('the four built-in rigs drive weighted corrections, branching hair, jacket 
     if (createImageBitmap === undefined) delete globals.createImageBitmap;
     else globals.createImageBitmap = createImageBitmap;
   }
+});
+
+test('native clip bindings follow clip switches, missing tracks, blend-out and reset', () => {
+  const bone = new THREE.Bone();
+  bone.name = 'Head';
+  const rig = createNativeMotionRig(new Set([new THREE.Skeleton([bone])]));
+  const track = new THREE.LinearInterpolant(new Float32Array([0, 1]), new Float32Array([0, 0, 0, 2, 0, 0]), 3);
+  const clip = (name: string) => ({
+    duration: 1, trackCount: 1, rotTracks: new Map(), posTracks: new Map([[name, track]]),
+  });
+  const first = clip('Head');
+  assert.equal(rig.apply(first, 0.5, 0), true);
+  assert.equal(bone.position.x, 1);
+  assert.equal(rig.apply(clip('Missing'), 1, 0), false);
+  assert.equal(bone.position.x, 1);
+  assert.equal(rig.apply(first, 0.75, 0), true);
+  assert.equal(bone.position.x, 1.5);
+  rig.apply(null, 0, 1 / 60);
+  assert.ok(bone.position.x > 0 && bone.position.x < 1.5);
+  rig.apply(first, 0.25, 0);
+  assert.equal(bone.position.x, 0.5);
+  rig.reset();
+  assert.equal(bone.position.x, 0);
+  rig.apply(clip('Head'), 1, 0);
+  assert.equal(bone.position.x, 2);
 });

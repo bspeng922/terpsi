@@ -1,7 +1,7 @@
 {
   "name": "terpsi",
   "productName": "Terpsi",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Terpsi 3D desktop companion",
@@ -18,7 +18,7 @@
     "build:audio": "node desktop/build-system-audio.mjs",
     "lint": "tsc --noEmit",
     "icons": "electron tools/build-icons.mjs",
-    "test": "tsx --test --experimental-sqlite src/engine/terpsiEngine.test.ts src/engine/toolHandlers.test.ts src/engine/userBehavior.test.ts src/engine/specialDays.test.ts src/scene/presetActions.test.ts src/scene/externalAvatar.test.ts src/scene/petClickSequence.test.ts src/scene/choreography.test.ts src/scene/concertResolution.test.ts src/scene/animationUpgrade.test.ts src/engine/chatter/chatter.test.ts src/state/preferences.test.ts src/audio/systemAudioAnalysis.test.ts src/audio/audioHardening.test.ts desktop/ai.test.mjs desktop/ai-motion.test.mjs desktop/mcp.test.mjs desktop/custom-avatars.test.mjs desktop/companion.test.mjs desktop/new-skills.test.mjs desktop/security-and-memory.test.mjs desktop/login-items.test.mjs desktop/microphone-permissions.test.mjs tools/assets.test.mjs",
+    "test": "tsx --test --experimental-sqlite src/engine/terpsiEngine.test.ts src/engine/toolHandlers.test.ts src/engine/userBehavior.test.ts src/engine/specialDays.test.ts src/scene/presetActions.test.ts src/scene/externalAvatar.test.ts src/scene/petClickSequence.test.ts src/scene/choreography.test.ts src/scene/concertResolution.test.ts src/scene/animationUpgrade.test.ts src/engine/chatter/chatter.test.ts src/state/preferences.test.ts src/audio/systemAudioAnalysis.test.ts src/audio/audioHardening.test.ts desktop/ai.test.mjs desktop/ai-motion.test.mjs desktop/mcp.test.mjs desktop/custom-avatars.test.mjs desktop/companion.test.mjs desktop/new-skills.test.mjs desktop/security-and-memory.test.mjs desktop/login-items.test.mjs desktop/updater.test.mjs desktop/microphone-permissions.test.mjs tools/assets.test.mjs",
     "package:win": "npm run build:audio -- --package && npm run build && electron-builder --win --x64",
     "package:mac": "npm run build:audio -- --package && npm run build && electron-builder --mac -c.mac.identity=- -c.mac.hardenedRuntime=false"
   },
@@ -48,6 +48,11 @@
   },
   "build": {
     "appId": "com.terpsi.desktop",
+    "publish": {
+      "provider": "github",
+      "owner": "bspeng922",
+      "repo": "terpsi"
+    },
     "asarUnpack": [
       "node_modules/sherpa-onnx-*/**/*"
     ],
@@ -55,6 +60,7 @@
       "dist/**/*",
       "desktop/**/*.mjs",
       "desktop/preload.cjs",
+      "desktop/update-public.pem",
       "!desktop/build-system-audio.mjs",
       "!desktop/**/*.test.mjs"
     ],
@@ -77,18 +83,26 @@
       "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
     },
     "mac": {
-      "target": "dmg",
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "category": "public.app-category.entertainment",
       "icon": "assets/icon.png",
       "minimumSystemVersion": "14.2",
       "binaries": [
-        "Contents/Resources/terpsi-system-audio"
+        "Contents/Resources/terpsi-system-audio",
+        "Contents/Resources/terpsi-update"
       ],
       "extendInfo": {
         "NSAudioCaptureUsageDescription": "Terpsi 会分析系统播放的声音，让角色跟随节拍起舞。",
         "NSMicrophoneUsageDescription": "Terpsi 使用麦克风拾音或与你实时语音对话。"
       },
       "extraResources": [
+        {
+          "from": "native/system-audio/target/package/macos/${arch}/terpsi-update",
+          "to": "terpsi-update"
+        },
         {
           "from": "native/system-audio/target/package/macos/${arch}/terpsi-system-audio",
           "to": "terpsi-system-audio"
@@ -106,7 +120,9 @@
     }
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
     "js-yaml": "4.3.2",
+    "semver": "7.8.6",
     "sherpa-onnx-node": "2.0.3",
     "yauzl": "3.4.0"
   }

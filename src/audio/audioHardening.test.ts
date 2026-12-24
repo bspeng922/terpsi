@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { cancelMicrophone, claimMicrophone, getMicrophoneOwner } from './microphone';
+import { createMusicTelemetryStore, IDLE_AUDIO_FRAME } from '../utils/musicTelemetry';
+import { createInitialDanceState } from '../engine/danceStateMachine';
 import { SystemAudioAnalysis } from './systemAudioAnalysis';
 import { createGlbFacePose } from '../scene/avatarFace';
 import { paginateBubbleText } from '../utils/bubblePagination';
@@ -116,4 +118,28 @@ test('bubble pagination keeps short lines single-page and splits long replies cl
   assert.ok(pages.length >= 2, `expected multi-page split, got ${pages.length}`);
   assert.ok(pages[0].endsWith('。') || pages[0].endsWith('！'), `page 1 should end cleanly on sentence boundary: ${pages[0]}`);
   assert.equal(pages.join(''), longReply, 'rejoining paginated Chinese sentences should preserve full text');
+});
+
+test('music meters see every frame while playback controls only update on displayed status changes', () => {
+  const telemetry = createMusicTelemetryStore();
+  const idle = createInitialDanceState();
+  const initial = telemetry.getPlayback();
+  let updates = 0;
+  const unsubscribe = telemetry.subscribe(() => { updates++; });
+  const levels = { ...IDLE_AUDIO_FRAME, bass: 0.35, high: 0.18 };
+  telemetry.publish(levels, { ...idle, stageElapsed: 1 });
+  assert.equal(telemetry.getPlayback(), initial);
+  assert.equal(telemetry.getSnapshot().audioFrame, levels);
+  const playing = { ...levels, isPlaying: true, bpm: 135 };
+  telemetry.publish(playing, idle);
+  assert.equal(telemetry.getPlayback().isPlaying, true);
+  assert.equal(telemetry.getPlayback().bpm, 135);
+  telemetry.publish(playing, { ...idle, stage: 'groove', routine: 'groove_step', timeScale: 1.125 });
+  assert.deepEqual(telemetry.getPlayback(), {
+    isPlaying: true, bpm: 135, stage: 'groove', routine: 'groove_step', timeScale: 1.125,
+  });
+  unsubscribe();
+  telemetry.publish(IDLE_AUDIO_FRAME, idle);
+  assert.equal(updates, 3);
+  assert.deepEqual(telemetry.getPlayback(), initial);
 });

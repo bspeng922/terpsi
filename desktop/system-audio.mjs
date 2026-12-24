@@ -3,7 +3,7 @@
  * with clean teardown, overlap prevention, and exponential-backoff watchdog auto-restart.
  *
  * CALLING SPEC:
- *   createSystemAudioCapture(executable: string, send: (channel, value) => void) -> { start(), stop() }
+ *   createSystemAudioCapture(executable: string, send: (channel, value) => void) -> { start(), stop(), stopAndWait() }
  *   Side effects: Spawns and monitors the native system-audio capture process.
  */
 import { spawn } from 'node:child_process';
@@ -17,6 +17,7 @@ export function createSystemAudioCapture(executable, send) {
   let wantRunning = false;
   let restartTimer = null;
   let restarts = 0;
+  const stopping = new Set();
 
   function terminateChild(child, lines) {
     lines?.close();
@@ -26,7 +27,9 @@ export function createSystemAudioCapture(executable, send) {
       try { if (!child.killed) child.kill(); } catch { /* ignore */ }
     }, 1500);
     timeout.unref();
-    child.once('close', () => clearTimeout(timeout));
+    const closed = new Promise(resolve => child.once('close', resolve));
+    stopping.add(closed);
+    void closed.then(() => { clearTimeout(timeout); stopping.delete(closed); });
   }
 
   function stop() {
@@ -92,5 +95,17 @@ export function createSystemAudioCapture(executable, send) {
     if (!current) spawnCapture();
   }
 
-  return { start, stop };
+  async function stopAndWait() {
+    stop();
+    if (!stopping.size) return;
+    let timer;
+    try {
+      await Promise.race([
+        Promise.all(stopping),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Audio helper still running')), 4000); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+
+  return { start, stop, stopAndWait };
 }

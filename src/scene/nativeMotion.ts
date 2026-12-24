@@ -184,6 +184,8 @@ export function createNativeMotionRig(
   }
 
   const touched = new Set<BoneRestState>();
+  const rotations: { bone: THREE.Object3D; track: THREE.QuaternionLinearInterpolant }[] = [];
+  const positions: { bone: THREE.Object3D; track: THREE.LinearInterpolant }[] = [];
   let activeClipRef: NativeMotionClip | null = null;
   let elapsedInClip = 0;
 
@@ -192,8 +194,11 @@ export function createNativeMotionRig(
     apply(clip: NativeMotionClip | null, time: number, dt: number): boolean {
       const safeDt = Math.max(0, Math.min(dt, 0.1));
       if (!clip) {
-        activeClipRef = null;
-        elapsedInClip = 0;
+        if (activeClipRef) {
+          activeClipRef = null;
+          rotations.length = positions.length = 0;
+          elapsedInClip = 0;
+        }
         if (touched.size === 0) return false;
         if (safeDt === 0) {
           for (const entry of touched) {
@@ -226,15 +231,29 @@ export function createNativeMotionRig(
       }
 
       if (activeClipRef !== clip) {
-        const hasBindings = [...clip.rotTracks.keys(), ...clip.posTracks.keys()].some((name) => byName.has(name));
+        // Resolve authored names once on clip entry. An incompatible clip must
+        // leave the previous bindings intact for resume or blend-out.
+        let hasBindings = false;
+        for (const name of byName.keys()) {
+          if (clip.rotTracks.has(name) || clip.posTracks.has(name)) {
+            hasBindings = true;
+            break;
+          }
+        }
         if (!hasBindings) return false;
+        rotations.length = positions.length = 0;
         activeClipRef = clip;
         elapsedInClip = 0;
         touched.clear();
         // The exporter omits constant bind channels. Clear residual spring, face, and clip poses on entry.
         for (const [name, entry] of byName) {
-          if (!clip.rotTracks.has(name)) entry.bone.quaternion.copy(entry.restQuat);
-          if (!clip.posTracks.has(name)) entry.bone.position.copy(entry.restPos);
+          const rotation = clip.rotTracks.get(name);
+          const position = clip.posTracks.get(name);
+          if (rotation) rotations.push({ bone: entry.bone, track: rotation });
+          else entry.bone.quaternion.copy(entry.restQuat);
+          if (position) positions.push({ bone: entry.bone, track: position });
+          else entry.bone.position.copy(entry.restPos);
+          if (rotation || position) touched.add(entry);
         }
       } else {
         elapsedInClip += safeDt;
@@ -246,33 +265,25 @@ export function createNativeMotionRig(
         ? Math.min(1, Math.max(0.25, elapsedInClip / 0.12))
         : 1;
 
-      let applied = 0;
-      for (const [name, interpolant] of clip.rotTracks) {
-        const entry = byName.get(name);
-        if (!entry) continue;
-        const val = interpolant.evaluate(clampedTime);
+      for (const { bone, track } of rotations) {
+        const val = track.evaluate(clampedTime);
         _qSample.set(val[0], val[1], val[2], val[3]).normalize();
-        if (entryBlend < 1) entry.bone.quaternion.slerp(_qSample, entryBlend);
-        else entry.bone.quaternion.copy(_qSample);
-        touched.add(entry);
-        applied++;
+        if (entryBlend < 1) bone.quaternion.slerp(_qSample, entryBlend);
+        else bone.quaternion.copy(_qSample);
       }
 
-      for (const [name, interpolant] of clip.posTracks) {
-        const entry = byName.get(name);
-        if (!entry) continue;
-        const val = interpolant.evaluate(clampedTime);
+      for (const { bone, track } of positions) {
+        const val = track.evaluate(clampedTime);
         _vSample.set(val[0], val[1], val[2]);
-        if (entryBlend < 1) entry.bone.position.lerp(_vSample, entryBlend);
-        else entry.bone.position.copy(_vSample);
-        touched.add(entry);
-        applied++;
+        if (entryBlend < 1) bone.position.lerp(_vSample, entryBlend);
+        else bone.position.copy(_vSample);
       }
 
-      return applied > 0;
+      return true;
     },
     reset() {
       activeClipRef = null;
+      rotations.length = positions.length = 0;
       elapsedInClip = 0;
       for (const entry of touched) {
         entry.bone.position.copy(entry.restPos);

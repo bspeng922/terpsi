@@ -23,8 +23,9 @@ export function usePreferences() {
     window.clearTimeout(writeTimer.current);
     writeTimer.current = 0;
     const next = pending.current;
+    if (next && !savePreferences(next)) return false;
     pending.current = null;
-    if (next) savePreferences(next);
+    return true;
   }, []);
 
   useEffect(() => {
@@ -52,5 +53,5 @@ export function usePreferences() {
     setPreferences(sanitizePreferences(DEFAULT_PREFERENCES));
   }, []);
 
-  return { preferences, update, reset } as const;
+  return { preferences, update, reset, flush } as const;
 }

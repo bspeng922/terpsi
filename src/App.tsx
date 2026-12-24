@@ -65,7 +65,8 @@ const ZERO_EDGE_STATE: DesktopEdgeState = {
 
 export default function App() {
   const bridge = window.terpsi;
-  const { preferences, update, reset } = usePreferences();
+  const { preferences, update, reset, flush } = usePreferences();
+  useEffect(() => bridge.onPrepareUpdate(flush), [bridge, flush]);
   const {
     petName,
     avatarId: savedAvatarId,

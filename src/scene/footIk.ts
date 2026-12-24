@@ -47,11 +47,14 @@ const _qDelta = new THREE.Quaternion();
 const _qWorld = new THREE.Quaternion();
 const _qParentInv = new THREE.Quaternion();
 const _qDesiredLocal = new THREE.Quaternion();
+const _position = new THREE.Vector3();
+const _scale = new THREE.Vector3();
 
 function rotateWorldDelta(node: THREE.Object3D, worldDelta: THREE.Quaternion, weight: number) {
   if (!node.parent || weight <= 1e-4) return;
-  node.getWorldQuaternion(_qWorld);
-  node.parent.getWorldQuaternion(_qParentInv).invert();
+  node.matrixWorld.decompose(_position, _qWorld, _scale);
+  node.parent.matrixWorld.decompose(_position, _qParentInv, _scale);
+  _qParentInv.invert();
   _qDesiredLocal.copy(_qParentInv).multiply(worldDelta).multiply(_qWorld).normalize();
   if (weight >= 0.999) node.quaternion.copy(_qDesiredLocal);
   else node.quaternion.slerp(_qDesiredLocal, weight);
@@ -60,9 +63,8 @@ function rotateWorldDelta(node: THREE.Object3D, worldDelta: THREE.Quaternion, we
 
 function solveLeg(chain: LegChain, root: THREE.Object3D, grounded: boolean, dt: number) {
   const safeDt = Math.max(0.001, Math.min(dt, 0.08));
-  chain.hip.getWorldPosition(_hipPos);
-  chain.knee.getWorldPosition(_kneePos);
-  chain.ankle.getWorldPosition(_anklePos);
+  // apply() has already updated both leg chains, including the root's parents.
+  _anklePos.setFromMatrixPosition(chain.ankle.matrixWorld);
 
   const floorY = root.position.y + chain.groundY;
   // Activate smoothly only when ankle clearly penetrates floor plane (avoids jitter/skirt poke during idle)
@@ -72,6 +74,8 @@ function solveLeg(chain: LegChain, root: THREE.Object3D, grounded: boolean, dt: 
   chain.blend = THREE.MathUtils.damp(chain.blend, targetBlend, wantsIk ? 26 : 14, safeDt);
   if (chain.blend < 0.01 || !wantsIk) return;
 
+  _hipPos.setFromMatrixPosition(chain.hip.matrixWorld);
+  _kneePos.setFromMatrixPosition(chain.knee.matrixWorld);
   _targetPos.set(_anklePos.x, floorY, _anklePos.z);
 
   const maxReach = (chain.upperLen + chain.lowerLen) * 0.992;
@@ -101,7 +105,8 @@ function solveLeg(chain: LegChain, root: THREE.Object3D, grounded: boolean, dt: 
   // Bend axis: perpendicular to leg plane; default to character right (+X in root space) when leg is straight
   _bendAxis.crossVectors(_dirUpper, _dirLower);
   if (_bendAxis.lengthSq() < 1e-5) {
-    _bendAxis.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(_qWorld));
+    root.matrixWorld.decompose(_position, _qWorld, _scale);
+    _bendAxis.set(1, 0, 0).applyQuaternion(_qWorld);
   } else {
     _bendAxis.normalize();
   }
@@ -114,7 +119,7 @@ function solveLeg(chain: LegChain, root: THREE.Object3D, grounded: boolean, dt: 
   }
 
   // Step 2: Re-read ankle position and swing hip so ankle lands on _targetPos
-  chain.ankle.getWorldPosition(_anklePos);
+  _anklePos.setFromMatrixPosition(chain.ankle.matrixWorld);
   _hipToAnkle.subVectors(_anklePos, _hipPos);
   if (_hipToAnkle.lengthSq() < 1e-6) return;
   _hipToAnkle.normalize();

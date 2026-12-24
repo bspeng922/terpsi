@@ -13,7 +13,9 @@ import * as THREE from 'three';
 import { collectChainAncestors, updateOrderedMatrices } from './boneChainUtils';
 
 const SKIRT_PATTERN = /skirt|(?:^|[_.-])qun[a-z]?(?=[_.\d-]|$)/i;
-const SECONDARY_PATTERN = /(?:hair|hari|bang|ponytail|twin|ahoge|braid|fringe|ribbon|bow|tie|cape|cloak|scarf|tail|ear|wing|tassel|feather|lace|dogtag|gongpai|pendant|charm|lanyard|plume|piaodai|bn_l_bear|lalian)/i;
+const SECONDARY_PATTERN = /(?:hair|hari|bang|ponytail|twin|ahoge|braid|fringe|locks|nape|ribbon|bow|tie|cape|cloak|scarf|tail|ear|wing|tassel|feather|lace|dogtag|gongpai|pendant|charm|lanyard|plume|piaodai|bn_l_bear|lalian|hipstrap|bell|pompom|beard|moustache|mustache|whisker)/i;
+const FLOPPY_CAP_PATTERN = /^cap[._-]?0*[2-9]\d*(?:[._-].*)?$/i;
+const EAR_PATTERN = /(?:^|[_.-])ear(?:[_.\d-]|[lr]|$)/i;
 const CLOTH_DEFLECT_PATTERN = /(?:cloth|dress|coat|apron|hem|belt|jacket)/i;
 const JACKET_PATTERN = /^(?:bn_[lrm]_(?:callor[a-z]?|cloth[a-z]?)_|shibahu_jacket[a-i]\d)/i;
 const HOODIE_HEM_PATTERN = /^hoody[.][lr](?:_\d+)?$/i;
@@ -33,6 +35,8 @@ interface SpringJoint {
   drag: number;
   maxAngle: number;
   maxDeflectAngle: number;
+  cosMaxAngle: number;
+  cosMaxDeflectAngle: number;
   isSkirt: boolean;
   deflectOnly: boolean;
   colliderRadii: Float32Array;
@@ -92,8 +96,14 @@ function tuningFor(name: string, deflectOnly: boolean, upperCloth: boolean) {
   if (/cape|cloak/i.test(name)) {
     return { stiffness: 36, drag: 0.3, maxAngle: 0.34, maxDeflectAngle: 0.9, isSkirt: false, deflectOnly: false };
   }
-  if (/ribbon|scarf|tie|tassel|dogtag|gongpai|pendant|charm|lanyard|piaodai|bn_l_bear|lalian/i.test(name)) {
+  if (/beard|moustache|mustache|whisker/i.test(name)) {
+    return { stiffness: 44, drag: 0.34, maxAngle: 0.16, maxDeflectAngle: 0.38, isSkirt: false, deflectOnly: false };
+  }
+  if (/ribbon|scarf|tie|tassel|dogtag|gongpai|pendant|charm|lanyard|piaodai|bn_l_bear|lalian|hipstrap|bell|pompom/i.test(name)) {
     return { stiffness: 28, drag: 0.26, maxAngle: 0.45, maxDeflectAngle: 0.85, isSkirt: false, deflectOnly: false };
+  }
+  if (FLOPPY_CAP_PATTERN.test(name)) {
+    return { stiffness: 32, drag: 0.28, maxAngle: 0.28, maxDeflectAngle: 0.55, isSkirt: false, deflectOnly: false };
   }
   if (/tail|wing|ear/i.test(name)) {
     return { stiffness: 38, drag: 0.24, maxAngle: 0.42, maxDeflectAngle: 0.65, isSkirt: false, deflectOnly: false };
@@ -162,12 +172,25 @@ export function createGlbSpringPhysics(options: {
   if (leftHand?.parent) handAncestors.add(leftHand);
   if (rightHand?.parent) handAncestors.add(rightHand);
 
+  const isArticulatedEar = (bone: THREE.Bone) => (
+    bone.children.some((c) => allBones.has(c as THREE.Bone) && EAR_PATTERN.test(rawBoneName(c)))
+    || (bone.parent !== null && EAR_PATTERN.test(rawBoneName(bone.parent)))
+  );
+
   for (const bone of allBones) {
     if (exclude.has(bone)) continue;
     if (hasAncestorIn(bone, handAncestors)) continue;
     const name = rawBoneName(bone);
     if (TIP_PATTERN.test(name) && !/^Bn_[lr]_clothE_end_\d+$/i.test(name)) continue;
+    if (FLOPPY_CAP_PATTERN.test(name) && !EXCLUDE_PATTERN.test(name)) {
+      secondarySet.add(bone);
+      continue;
+    }
     if ((SKIRT_PATTERN.test(name) || SECONDARY_PATTERN.test(name)) && !EXCLUDE_PATTERN.test(name)) {
+      // Skip single-bone rigid human ears (e.g. Ear.L/Ear.R) while keeping multi-segment animal ears.
+      if (EAR_PATTERN.test(name) && !/hair|ribbon|ring|drop|charm|pendant|tassel|bell/i.test(name) && !isArticulatedEar(bone)) {
+        continue;
+      }
       secondarySet.add(bone);
       continue;
     }
@@ -277,6 +300,8 @@ export function createGlbSpringPhysics(options: {
       boneAxis: localAxis,
       boneLength,
       ...tune,
+      cosMaxAngle: Math.cos(tune.maxAngle),
+      cosMaxDeflectAngle: Math.cos(tune.maxDeflectAngle),
       colliderRadii: new Float32Array(0),
       currentTail: initialTail.clone(),
       prevTail: initialTail.clone(),
@@ -390,9 +415,10 @@ export function createGlbSpringPhysics(options: {
       const proximity = 1 - THREE.MathUtils.smoothstep(sideDistance, height * 0.04, height * 0.12);
       const clearance = 0.2 * THREE.MathUtils.smoothstep(thigh.angle, 0.04, 0.45);
       const angle = Math.min(joint.maxDeflectAngle, (thigh.angle + clearance) * facing * proximity);
+      if (angle <= required) continue;
       const solvedAngle = Math.atan2(_toTail.dot(thigh.swing), _toTail.dot(_down))
         - Math.atan2(_restDir.dot(thigh.swing), _restDir.dot(_down));
-      if (angle > required && angle > solvedAngle) {
+      if (angle > solvedAngle) {
         required = angle;
         axis = thigh.side;
       }
@@ -415,6 +441,7 @@ export function createGlbSpringPhysics(options: {
     const safeDt = Math.max(0.001, Math.min(dt, 0.05));
     const stepScale = safeDt * 60;
     const damping = Math.pow(0.74, stepScale);
+    const clothAlpha = 1 - Math.exp(-26 * safeDt);
     // Update only collider and spring-root ancestor chains rather than traversing the full rig
     updateOrderedMatrices(root, kinematicNodes);
 
@@ -458,7 +485,7 @@ export function createGlbSpringPhysics(options: {
         const restTailX = _headPos.x + _restDir.x * j.boneLength;
         const restTailY = _headPos.y + _restDir.y * j.boneLength;
         const restTailZ = _headPos.z + _restDir.z * j.boneLength;
-        const alpha = 1 - Math.exp(-26 * safeDt);
+        const alpha = clothAlpha;
         _nextTail.copy(j.currentTail);
         _nextTail.x += (restTailX - _nextTail.x) * alpha;
         _nextTail.y += (restTailY - _nextTail.y) * alpha;
@@ -487,8 +514,9 @@ export function createGlbSpringPhysics(options: {
       // Limit the free swing before the body and clothing constraints.
       if (!j.deflectOnly) {
         const swayDot = THREE.MathUtils.clamp(_restDir.dot(_toTail), -1, 1);
-        const swayAngle = Math.acos(swayDot);
-        if (swayAngle > j.maxAngle && swayAngle > 1e-5) {
+        // Retain the exact angle test at the rounding boundary of cos/acos.
+        const swayAngle = swayDot <= j.cosMaxAngle + Number.EPSILON ? Math.acos(swayDot) : 0;
+        if (swayAngle > j.maxAngle) {
           _deltaQuat.setFromUnitVectors(_restDir, _toTail);
           _deltaQuat.slerp(_targetWorldQuat.identity(), 1 - j.maxAngle / swayAngle);
           _toTail.copy(_restDir).applyQuaternion(_deltaQuat).normalize();
@@ -515,33 +543,34 @@ export function createGlbSpringPhysics(options: {
       }
 
       // Step 3: Push BOTH midpoint and tail outside colliding body/leg spheres (colliders override sway limit)
+      // Only a collision changes the segment tested by subsequent spheres.
+      _midPos.lerpVectors(_headPos, _nextTail, 0.55);
       for (let c = 0; c < colliders.length; c++) {
         const col = colliders[c];
         if ((j.deflectOnly && !col.isLeg) || (col.isArm && !j.upperCloth)) continue;
         const radius = j.colliderRadii[c];
-        _colliderCenter.copy(colliderCenters[c]);
+        const center = colliderCenters[c];
         const rSq = radius * radius;
         // Check mid-segment (catches upper thigh poking through middle of long skirt panels)
-        _midPos.lerpVectors(_headPos, _nextTail, 0.55);
-        _pushDir.subVectors(_midPos, _colliderCenter);
-        let distSq = _pushDir.lengthSq();
+        let distSq = _midPos.distanceToSquared(center);
         if (distSq < rSq && distSq > 1e-8) {
-          _pushDir.normalize();
-          _midPos.copy(_colliderCenter).addScaledVector(_pushDir, radius);
+          _pushDir.subVectors(_midPos, center).normalize();
+          _midPos.copy(center).addScaledVector(_pushDir, radius);
           _toTail.subVectors(_midPos, _headPos);
           if (_toTail.lengthSq() > 1e-8) {
             _toTail.normalize();
             _nextTail.copy(_headPos).addScaledVector(_toTail, j.boneLength);
           }
+          _midPos.lerpVectors(_headPos, _nextTail, 0.55);
         }
         // Check tail tip
-        _pushDir.subVectors(_nextTail, _colliderCenter);
-        distSq = _pushDir.lengthSq();
+        distSq = _nextTail.distanceToSquared(center);
         if (distSq < rSq && distSq > 1e-8) {
-          _pushDir.normalize();
-          _nextTail.copy(_colliderCenter).addScaledVector(_pushDir, radius);
+          _pushDir.subVectors(_nextTail, center).normalize();
+          _nextTail.copy(center).addScaledVector(_pushDir, radius);
           _toTail.subVectors(_nextTail, _headPos).normalize();
           _nextTail.copy(_headPos).addScaledVector(_toTail, j.boneLength);
+          _midPos.lerpVectors(_headPos, _nextTail, 0.55);
         }
       }
 
@@ -549,13 +578,11 @@ export function createGlbSpringPhysics(options: {
 
       // Limit the rotation of each joint around its rest direction.
       const dot = THREE.MathUtils.clamp(_restDir.dot(_toTail), -1, 1);
-      const angle = Math.acos(dot);
-      if (angle > j.maxDeflectAngle && angle > 1e-5) {
-        _deltaQuat.setFromUnitVectors(_restDir, _toTail);
+      _deltaQuat.setFromUnitVectors(_restDir, _toTail);
+      const angle = dot <= j.cosMaxDeflectAngle + Number.EPSILON ? Math.acos(dot) : 0;
+      if (angle > j.maxDeflectAngle) {
         _deltaQuat.slerp(_targetWorldQuat.identity(), 1 - j.maxDeflectAngle / angle);
         _toTail.copy(_restDir).applyQuaternion(_deltaQuat).normalize();
-      } else {
-        _deltaQuat.setFromUnitVectors(_restDir, _toTail);
       }
 
       j.prevTail.copy(j.currentTail);
@@ -563,7 +590,7 @@ export function createGlbSpringPhysics(options: {
 
       _targetWorldQuat.copy(_deltaQuat).multiply(_restWorldQuat);
       _invParentQuat.copy(_parentWorldQuat).invert();
-      j.node.quaternion.copy(_invParentQuat).multiply(_targetWorldQuat).normalize();
+      j.node.quaternion.copy(_invParentQuat.multiply(_targetWorldQuat).normalize());
       j.node.updateMatrix();
       j.node.matrixWorld.multiplyMatrices(j.parent.matrixWorld, j.node.matrix);
     }

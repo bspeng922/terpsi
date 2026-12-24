@@ -11,7 +11,7 @@
 import type { PersonaId } from '../../types/terpsi';
 import type { ChatterLine } from '../../desktop';
 import { getAppLocale } from '../../i18n';
-import { countPoolLines, createCategoryPicker, expandPersonaPool } from './bankBuilder';
+import { countPoolLines, createCategoryPicker, expandCategory, expandPersonaPool } from './bankBuilder';
 import { getLocalizedChatterLines } from './localizedChatter';
 import { ASSISTANT_POOL } from './poolsAssistant';
 import { CHILL_POOL } from './poolsChill';
@@ -34,25 +34,34 @@ const POOL_SPECS: Record<PersonaId, PersonaPoolSpec> = {
   custom: CUSTOM_POOL,
 };
 
-const EXPANDED_BANKS: Record<PersonaId, Record<ChatterCategory, string[]>> = {
-  muse: expandPersonaPool(POOL_SPECS.muse),
-  assistant: expandPersonaPool(POOL_SPECS.assistant),
-  tsundere: expandPersonaPool(POOL_SPECS.tsundere),
-  energetic: expandPersonaPool(POOL_SPECS.energetic),
-  chill: expandPersonaPool(POOL_SPECS.chill),
-  custom: expandPersonaPool(POOL_SPECS.custom),
-};
-
+// Only expand the categories the user has encountered. The handbook needs
+// counts for every persona, but retaining all the generated strings is costly.
+const linesBySpec = new Map<PersonaPoolSpec[ChatterCategory], string[]>();
+const counts = new Map<PersonaId, number>();
 const pickFromBag = createCategoryPicker();
 
+function personaKey(persona: PersonaId): PersonaId {
+  return Object.hasOwn(POOL_SPECS, persona) ? persona : 'muse';
+}
+
 export function getChatterLines(persona: PersonaId, category: ChatterCategory): readonly string[] {
-  const bank = Object.hasOwn(EXPANDED_BANKS, persona) ? EXPANDED_BANKS[persona] : EXPANDED_BANKS.muse;
-  return bank[category];
+  const spec = POOL_SPECS[personaKey(persona)][category];
+  let lines = linesBySpec.get(spec);
+  if (!lines) {
+    lines = expandCategory(spec);
+    linesBySpec.set(spec, lines);
+  }
+  return lines;
 }
 
 export function countPersonaChatterLines(persona: PersonaId): number {
-  const bank = Object.hasOwn(EXPANDED_BANKS, persona) ? EXPANDED_BANKS[persona] : EXPANDED_BANKS.muse;
-  return countPoolLines(bank);
+  const key = personaKey(persona);
+  let count = counts.get(key);
+  if (count === undefined) {
+    count = countPoolLines(expandPersonaPool(POOL_SPECS[key]));
+    counts.set(key, count);
+  }
+  return count;
 }
 
 export function pickChatterLine(
@@ -66,8 +75,8 @@ export function pickChatterLine(
     const localized = getLocalizedChatterLines(locale, category);
     return pickFromBag(`${locale}:${category}`, localized, petName, rng);
   }
-  const key = Object.hasOwn(EXPANDED_BANKS, persona) ? persona : 'muse';
-  const lines = EXPANDED_BANKS[key][category];
+  const key = personaKey(persona);
+  const lines = getChatterLines(key, category);
   return pickFromBag(`${key}:${category}`, lines, petName, rng);
 }
 
